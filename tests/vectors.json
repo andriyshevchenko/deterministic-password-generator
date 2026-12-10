@@ -2,25 +2,25 @@
   "_comment": "Еталони алгоритму v1. Криптографічна частина порахована незалежною реалізацією (Python hashlib). НІКОЛИ не змінювати.",
   "vectors": [
     {
-      "raw": ["057", "Галина  ПЕТРІВНА", "8 Березня", "Петренко-Коваль", "Мар’ян", "NOKIA", "Березень", "Івано–Франківськ", "Інженер", "KPI"],
-      "canonical": ["57", "галина петрівна", "8 березня", "петренко коваль", "марян", "nokia", "березень", "івано франківськ", "інженер", "kpi"],
-      "email": "nxcpdrs7e1qa@gmail.com",
-      "password": "&xHYVj%jA^Qeu@E9q-Jg$KA6",
-      "code": "02"
+      "raw": ["057", "Галина  ПЕТРІВНА", "8 Березня", "Петренко-Коваль", "Мар’ян", "NOKIA", "Березень", "Івано–Франківськ", "Інженер", "KPI", "312", "Шевчук"],
+      "canonical": ["57", "галина петрівна", "8 березня", "петренко коваль", "марян", "nokia", "березень", "івано франківськ", "інженер", "kpi", "312", "шевчук"],
+      "email": "doysn4b831zi@gmail.com",
+      "password": "xuQ@HXxhQ5J$CQ_z8weok9V?",
+      "code": "72"
     },
     {
-      "raw": ["5", "Ольга Іванівна", "Садова", "Петренко", "Бондар", "Samsung", "Травень", "Київ", "Водій", "KPI"],
-      "canonical": ["5", "ольга іванівна", "садова", "петренко", "бондар", "samsung", "травень", "київ", "водій", "kpi"],
-      "email": "kqm93yls808i@gmail.com",
-      "password": "2i39LfiHWy#qYm#PF5UoHwN%",
-      "code": "57"
+      "raw": ["5", "Ольга Іванівна", "Садова", "Петренко", "Бондар", "Samsung", "Травень", "Київ", "Водій", "KPI", "45", "Гнатюк"],
+      "canonical": ["5", "ольга іванівна", "садова", "петренко", "бондар", "samsung", "травень", "київ", "водій", "kpi", "45", "гнатюк"],
+      "email": "x35zmht81std@gmail.com",
+      "password": "QNxA!FUqH4vwG_f2pUbxep?G",
+      "code": "86"
     },
     {
-      "raw": ["1234", "Мар'яна Ігорівна", "Тараса Шевченка", "КОВАЛЁВ", "Гончаренко", "Sony-Ericsson", "Грудень", "Кривий Ріг", "інженер—конструктор", "Kyiv Polytechnic Institute"],
-      "canonical": ["1234", "маряна ігорівна", "тараса шевченка", "ковалев", "гончаренко", "sony ericsson", "грудень", "кривий ріг", "інженер конструктор", "kyiv polytechnic institute"],
-      "email": "wr2hxldvw64t@gmail.com",
-      "password": "L+@bcrY6eifxubrCXN%#2uwV",
-      "code": "82"
+      "raw": ["1234", "Мар'яна Ігорівна", "Тараса Шевченка", "КОВАЛЁВ", "Гончаренко", "Sony-Ericsson", "Грудень", "Кривий Ріг", "інженер—конструктор", "Kyiv Polytechnic Institute", "507", "Іваненко-Сидоренко"],
+      "canonical": ["1234", "маряна ігорівна", "тараса шевченка", "ковалев", "гончаренко", "sony ericsson", "грудень", "кривий ріг", "інженер конструктор", "kyiv polytechnic institute", "507", "іваненко сидоренко"],
+      "email": "evgcelw8m71g@gmail.com",
+      "password": "dXQfGrqv-7Eo$aiy8Dbb!uX=",
+      "code": "25"
     }
   ],
   "masks": [
@@ -59,7 +59,11 @@
     { "field": 7, "raw": "-київ", "value": "київ" },
     { "field": 9, "raw": "KPI", "value": "kpi" },
     { "field": 9, "raw": "КПІ", "value": "ki", "rejected": ["п"] },
-    { "field": 9, "raw": "kyiv_poly", "value": "kyiv poly" }
+    { "field": 9, "raw": "kyiv_poly", "value": "kyiv poly" },
+    { "field": 10, "raw": "0312", "value": "312" },
+    { "field": 10, "raw": "312-а", "value": "312", "rejected": ["а"] },
+    { "field": 11, "raw": "Іваненко-Сидоренко", "value": "іваненко сидоренко" },
+    { "field": 11, "raw": "Шевчук", "value": "шевчук" }
   ],
   "validation": [
     { "field": 1, "value": "галина", "ok": false },
@@ -70,6 +74,9 @@
     { "field": 6, "value": "березень", "ok": true },
     { "field": 6, "value": "березня", "ok": false },
     { "field": 0, "value": "", "ok": false },
-    { "field": 0, "value": "7", "ok": true }
+    { "field": 0, "value": "7", "ok": true },
+    { "field": 10, "value": "312", "ok": true },
+    { "field": 11, "value": "шевчук", "ok": true },
+    { "field": 11, "value": "", "ok": false }
   ]
 }

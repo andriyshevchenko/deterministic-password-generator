@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Сторінка не робить жодних мережевих запитів. Хеші скриптів оновлює: node tests/run.mjs --fix-csp -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XCQYP3hAW5a2fIFOFEZ3rsAY1l2fR6pgE/radpkMnds=' 'sha256-Z6dW7SauILADJXLYKSz8H/FJf5HvLustw/GJHa+dQxI='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tjs6xm4qGIFGghErZR4/dMvMSUY4RWWoYKeYUJYsCcU=' 'sha256-Z6dW7SauILADJXLYKSz8H/FJf5HvLustw/GJHa+dQxI='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Генератор ключів v1</title>
   <style>
@@ -83,7 +83,7 @@
 <main class="container">
   <header>
     <h1>Генератор ключів <span class="lang-tag">v1</span></h1>
-    <p class="subtitle">10 відповідей → логін + пароль</p>
+    <p class="subtitle">12 відповідей → логін + пароль</p>
     <p class="selftest" id="selftest">самоперевірка: рахую…</p>
     <p class="rules">Усе в нижньому регістрі. Дефіс і пробіл — одне й те саме. Апострофи не пишемо. Якщо символ відкинуто, поле треба очистити й ввести заново.</p>
   </header>
@@ -191,7 +191,11 @@
     { title: "Професія батька", mode: "cyr", words: 2,
       hint: "Основний фах українською в називному відмінку." },
     { title: "Перше місце роботи або навчання", mode: "lat", words: 3,
-      hint: "Латинкою (цифри можна)." }
+      hint: "Латинкою (цифри можна)." },
+    { title: "Номер кімнати в гуртожитку (з другом)", mode: "digits", maxLen: 4,
+      hint: "Тільки номер кімнати, без «кімната» чи поверху." },
+    { title: "Прізвище коменданта гуртожитку", mode: "cyr", words: 2,
+      hint: "Прізвище українською." }
   ];
 
   const INVISIBLE = /[­͏؜᠎​-‏‪-‮⁠-⁤⁦-⁯﻿]/g;
@@ -304,10 +308,10 @@
   // Той самий приклад лежить першим у tests/vectors.json.
   const SELFTEST = {
     raw: ["057", "Галина  ПЕТРІВНА", "8 Березня", "Петренко-Коваль", "Мар’ян", "NOKIA", "Березень",
-      "Івано–Франківськ", "Інженер", "KPI"],
-    email: "nxcpdrs7e1qa@gmail.com",
-    password: "&xHYVj%jA^Qeu@E9q-Jg$KA6",
-    code: "02"
+      "Івано–Франківськ", "Інженер", "KPI", "312", "Шевчук"],
+    email: "doysn4b831zi@gmail.com",
+    password: "xuQ@HXxhQ5J$CQ_z8weok9V?",
+    code: "72"
   };
 
   root.KeyCore = { VERSION, FIELDS, MONTHS, sanitize, canonical, validate, payloadOf, deriveFromRaw, SELFTEST };
