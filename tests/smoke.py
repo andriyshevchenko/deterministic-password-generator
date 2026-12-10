@@ -1,0 +1,85 @@
+"""Smoke-тест сторінки в справжньому браузері з увімкненим CSP.
+
+Запуск: pip install playwright && playwright install chromium && python tests/smoke.py
+"""
+import functools
+import http.server
+import json
+import pathlib
+import sys
+import threading
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+VECTORS = json.loads((ROOT / "tests" / "vectors.json").read_text(encoding="utf-8"))["vectors"]
+
+
+def serve():
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
+    handler.log_message = lambda *a, **k: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def main():
+    srv = serve()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/index.html"
+    errors, outside = [], []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 400, "height": 900})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("request", lambda r: outside.append(r.url) if not r.url.startswith(url.rsplit("/", 1)[0]) else None)
+        page.goto(url)
+
+        expect(page.locator("#selftest")).to_have_text("самоперевірка v1 ✓", timeout=60000)
+
+        # Вектор 2 через реальне введення з клавіатури.
+        v = VECTORS[1]
+        for i, raw in enumerate(v["raw"]):
+            page.locator(f"#ans-{i}").press_sequentially(raw)
+        for i, canon in enumerate(v["canonical"]):
+            expect(page.locator(f"#ans-{i}")).to_have_value(canon)
+        page.locator("#generateBtn").click()
+        expect(page.locator("#emailOutput")).to_have_text(v["email"], timeout=60000)
+        expect(page.locator("#passwordOutput")).to_have_text(v["password"])
+        expect(page.locator("#codeOutput")).to_have_text(v["code"])
+
+        # Відкинутий символ блокує генерацію, доки поле не очищено.
+        page.locator("#ans-3").fill("")
+        page.locator("#ans-3").press_sequentially("Петренко1")
+        expect(page.locator("#rj-3")).to_contain_text("«1»")
+        expect(page.locator("#resultBox")).not_to_be_visible()
+        page.locator("#generateBtn").click()
+        expect(page.locator("#formError")).to_contain_text("#4")
+        page.locator("#ans-3").fill("")
+        page.locator("#ans-3").press_sequentially("Петренко")
+        expect(page.locator("#rj-3")).to_be_empty()
+
+        # Екранна клавіатура: розкладка під поле, вводить у поле.
+        page.locator("#toggleKbdBtn").click()
+        page.locator("#ans-6").click()
+        for _ in range(len("травень")):
+            page.locator("#kbdRows .key-btn", has_text="⌫").dispatch_event("pointerdown")
+        expect(page.locator("#ans-6")).to_have_value("")
+        for ch in "травень":
+            page.locator("#kbdRows .key-btn", has_text=ch).first.dispatch_event("pointerdown")
+        expect(page.locator("#ans-6")).to_have_value("травень")
+
+        page.locator("#generateBtn").click()
+        expect(page.locator("#emailOutput")).to_have_text(v["email"], timeout=60000)
+
+        browser.close()
+    srv.shutdown()
+
+    if errors or outside:
+        print("ПОМИЛКИ:", errors, "ЗОВНІШНІ ЗАПИТИ:", outside)
+        sys.exit(1)
+    print("OK: сторінка працює з увімкненим CSP, зовнішніх запитів немає")
+
+
+if __name__ == "__main__":
+    main()

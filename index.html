@@ -3,250 +3,76 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PBKDF2 Генератор (Vault Kit)</title>
+  <!-- Сторінка не робить жодних мережевих запитів. Хеші скриптів оновлює: node tests/run.mjs --fix-csp -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XCQYP3hAW5a2fIFOFEZ3rsAY1l2fR6pgE/radpkMnds=' 'sha256-Z6dW7SauILADJXLYKSz8H/FJf5HvLustw/GJHa+dQxI='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Генератор ключів v1</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-hover: #0284c7;
-      --hint-bg: rgba(56, 189, 248, 0.08);
-      --success: #22c55e;
-      --danger: #ef4444;
-      --kbd-bg: #0b1120;
-      --key-bg: #273549;
+      --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --hint-bg: rgba(56, 189, 248, 0.08); --success: #22c55e; --danger: #ef4444;
+      --warn: #facc15; --kbd-bg: #0b1120; --key-bg: #273549;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      justify-content: center;
-      padding: 14px 14px 235px;
+      background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; padding: 14px 14px 260px;
     }
-    .container {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      width: 100%;
-      max-width: 540px;
-      padding: 20px;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-      gap: 10px;
-      position: sticky;
-      top: 0;
-      background: var(--card);
-      padding: 4px 0 12px;
-      z-index: 10;
-      border-bottom: 1px solid var(--border);
-    }
+    .container { background: var(--card); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 540px; padding: 20px; }
+    header { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
     h1 { font-size: 1.12rem; font-weight: 700; }
     .subtitle { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
-    .checksum-badge {
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 10px;
-      padding: 6px 12px;
-      text-align: center;
-      min-width: 84px;
-      flex-shrink: 0;
-    }
-    .checksum-label {
-      font-size: 0.6rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--accent);
-      display: block;
-    }
-    .checksum-value { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; }
+    .selftest { font-size: 0.72rem; margin-top: 4px; font-family: var(--mono); color: var(--muted); }
+    .selftest.ok { color: var(--success); }
+    .selftest.bad { color: var(--danger); font-weight: 700; }
+    .rules { font-size: 0.74rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
     .field { margin-bottom: 14px; }
-    .field-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      font-size: 0.84rem;
-      font-weight: 600;
-      margin-bottom: 3px;
-    }
-    .lang-tag {
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: var(--border);
-      color: var(--text);
-      margin-left: 5px;
-    }
-    .preview {
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 400;
-      color: var(--success);
-      max-width: 165px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .hint {
-      background: var(--hint-bg);
-      border-left: 2px solid var(--accent);
-      padding: 4px 8px;
-      margin-bottom: 5px;
-      font-size: 0.75rem;
-      color: var(--muted);
-      border-radius: 0 6px 6px 0;
-    }
+    .field-header { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.84rem; font-weight: 600; margin-bottom: 3px; gap: 8px; }
+    .lang-tag { font-family: var(--mono); font-size: 0.68rem; padding: 1px 5px; border-radius: 4px; background: var(--border); margin-left: 5px; }
+    .status { font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+    .status.ok { color: var(--success); }
+    .status.bad { color: var(--warn); }
+    .hint { background: var(--hint-bg); border-left: 2px solid var(--accent); padding: 4px 8px; margin-bottom: 5px; font-size: 0.75rem; color: var(--muted); border-radius: 0 6px 6px 0; }
+    .reject { font-size: 0.74rem; color: var(--danger); margin-top: 3px; font-weight: 600; }
+    .reject:empty { display: none; }
     input[type="text"], input[type="password"] {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      color: var(--text);
-      font-size: 0.95rem;
-      outline: none;
+      width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; color: var(--text); font-size: 1rem; font-family: var(--mono); outline: none;
     }
-    input:focus, input.active-field {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin: 16px 0;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
+    input.masked { -webkit-text-security: disc; text-security: disc; }
+    input:focus, input.active-field { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+    input.has-reject { border-color: var(--danger); }
+    .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 16px 0; font-size: 0.82rem; color: var(--muted); }
     .checkbox-label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
-    .btn-sec {
-      background: var(--border);
-      color: var(--text);
-      border: none;
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .clear-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      cursor: pointer;
-      font-size: 0.82rem;
-      text-decoration: underline;
-    }
-    .btn-primary {
-      width: 100%;
-      background: var(--accent);
-      color: #0f172a;
-      font-weight: 700;
-      font-size: 0.95rem;
-      border: none;
-      border-radius: 8px;
-      padding: 13px;
-      cursor: pointer;
-    }
-    .btn-primary:disabled { opacity: 0.5; }
-    .result-box {
-      margin-top: 18px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
-      display: none;
-      flex-direction: column;
-      gap: 14px;
-    }
+    .btn-sec { background: var(--border); color: var(--text); border: none; border-radius: 6px; padding: 6px 10px; font-size: 0.78rem; cursor: pointer; }
+    .clear-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.82rem; text-decoration: underline; }
+    .btn-primary { width: 100%; background: var(--accent); color: #0f172a; font-weight: 700; font-size: 0.95rem; border: none; border-radius: 8px; padding: 13px; cursor: pointer; }
+    .btn-primary:disabled { opacity: 0.5; cursor: default; }
+    .form-error { color: var(--warn); font-size: 0.8rem; margin-top: 8px; }
+    .form-error:empty { display: none; }
+    .result-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); display: none; flex-direction: column; gap: 14px; }
     .result-box.visible { display: flex; }
     .out-block { display: flex; flex-direction: column; gap: 5px; }
-    .out-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.8rem;
-      color: var(--muted);
-      font-weight: 600;
-    }
+    .out-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
     .password-row { display: flex; gap: 8px; }
     .password-output {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-family: var(--mono);
-      font-size: 0.9rem;
-      color: var(--success);
-      user-select: all;
-      overflow-x: auto;
-      white-space: nowrap;
+      flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      font-family: var(--mono); font-size: 0.9rem; color: var(--success); user-select: all; overflow-x: auto; white-space: nowrap;
     }
     .password-output.email-color { color: var(--accent); }
-    .password-output.totp-color { color: #facc15; }
-    .btn-copy {
-      background: var(--border);
-      color: var(--text);
-      border: none;
-      border-radius: 8px;
-      padding: 0 14px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
+    .check-code { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+    .btn-copy { background: var(--border); color: var(--text); border: none; border-radius: 8px; padding: 0 14px; font-size: 0.82rem; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .btn-copy.copied { background: var(--success); color: #0f172a; }
-    .clip-note {
-      font-size: 0.72rem;
-      color: var(--muted);
-      text-align: right;
-    }
-    .virtual-kbd {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: var(--kbd-bg);
-      border-top: 1px solid var(--border);
-      padding: 8px 5px 10px;
-      z-index: 100;
-      display: none;
-      user-select: none;
-    }
+    .clip-note { font-size: 0.72rem; color: var(--muted); text-align: right; }
+    .clip-note.bad { color: var(--warn); }
+    .virtual-kbd { position: fixed; bottom: 0; left: 0; right: 0; background: var(--kbd-bg); border-top: 1px solid var(--border); padding: 8px 5px 10px; z-index: 100; display: none; user-select: none; -webkit-user-select: none; }
     .virtual-kbd.open { display: block; }
-    .kbd-toolbar {
-      max-width: 680px;
-      margin: 0 auto 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.75rem;
-      color: var(--muted);
-      padding: 0 4px;
-    }
+    .kbd-toolbar { max-width: 680px; margin: 0 auto 6px; display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--muted); padding: 0 4px; }
     .kbd-rows { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 5px; }
     .kbd-row { display: flex; justify-content: center; gap: 4px; }
-    .key-btn {
-      background: var(--key-bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      height: 35px;
-      min-width: 26px;
-      flex: 1;
-      max-width: 45px;
-      font-size: 0.92rem;
-      font-family: var(--mono);
-      cursor: pointer;
-    }
+    .key-btn { background: var(--key-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; height: 38px; min-width: 24px; flex: 1; max-width: 45px; font-size: 0.92rem; font-family: var(--mono); cursor: pointer; touch-action: manipulation; }
     .key-btn:active { background: var(--accent); color: #0f172a; }
     .key-btn.wide { max-width: 88px; font-size: 0.76rem; }
     .key-btn.space { max-width: 170px; font-size: 0.76rem; }
@@ -256,106 +82,14 @@
 
 <main class="container">
   <header>
-    <div>
-      <h1>Vault Key Generator</h1>
-      <p class="subtitle">10 ключів • Login + Pass + 2FA</p>
-    </div>
-    <div class="checksum-badge">
-      <span class="checksum-label">Код вводу</span>
-      <span class="checksum-value" id="checksumDisplay">--</span>
-    </div>
+    <h1>Генератор ключів <span class="lang-tag">v1</span></h1>
+    <p class="subtitle">10 відповідей → логін + пароль</p>
+    <p class="selftest" id="selftest">самоперевірка: рахую…</p>
+    <p class="rules">Усе в нижньому регістрі. Дефіс і пробіл — одне й те саме. Апострофи не пишемо. Якщо символ відкинуто, поле треба очистити й ввести заново.</p>
   </header>
 
-  <form id="passForm" autocomplete="off">
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-0">1. Номер першої школи</label><span class="lang-tag">ЦИФРА</span></div>
-        <span class="preview" id="prev-0"></span>
-      </div>
-      <div class="hint">Формат: тільки цифра (без слів «школа», «ліцей» чи міста).</div>
-      <input type="text" id="ans-0" data-idx="0" data-mode="digits" inputmode="numeric" autocomplete="one-time-code" placeholder="Відповідь #1...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-1">2. Ім’я та по батькові першої вчительки</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-1"></span>
-      </div>
-      <div class="hint">Формат: два слова кирилицею через пробіл (без прізвища).</div>
-      <input type="text" id="ans-1" data-idx="1" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #2...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-2">3. Вулиця, на якій жив у дитинстві</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-2"></span>
-      </div>
-      <div class="hint">Формат: тільки назва кирилицею (без «вул.» та номера будинку).</div>
-      <input type="text" id="ans-2" data-idx="2" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #3...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-3">4. Прізвище найкращого друга дитинства</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-3"></span>
-      </div>
-      <div class="hint">Формат: одне слово кирилицею.</div>
-      <input type="text" id="ans-3" data-idx="3" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #4...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-4">5. Дівоче прізвище матері</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-4"></span>
-      </div>
-      <div class="hint">Формат: одне слово кирилицею.</div>
-      <input type="text" id="ans-4" data-idx="4" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #5...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-5">6. Марка першого мобільного телефону</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-5"></span>
-      </div>
-      <div class="hint">Формат: одне слово кирилицею.</div>
-      <input type="text" id="ans-5" data-idx="5" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #6...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-6">7. Місяць народження батька</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-6"></span>
-      </div>
-      <div class="hint">Формат: одне слово кирилицею в називному відмінку.</div>
-      <input type="text" id="ans-6" data-idx="6" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #7...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-7">8. Місто, де народилася мама</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-7"></span>
-      </div>
-      <div class="hint">Формат: одне слово кирилицею (назва населеного пункту).</div>
-      <input type="text" id="ans-7" data-idx="7" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #8...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-8">9. Професія батька</label><span class="lang-tag">UA</span></div>
-        <span class="preview" id="prev-8"></span>
-      </div>
-      <div class="hint">Формат: одне слово кирилицею (основний фах у називному відмінку).</div>
-      <input type="text" id="ans-8" data-idx="8" data-mode="cyr" autocomplete="one-time-code" placeholder="Відповідь #9...">
-    </div>
-
-    <div class="field">
-      <div class="field-header">
-        <div><label for="ans-9">10. Перше місце роботи або навчання</label><span class="lang-tag">EN</span></div>
-        <span class="preview" id="prev-9"></span>
-      </div>
-      <div class="hint">Формат: одне слово латинкою (нижній регістр).</div>
-      <input type="text" id="ans-9" data-idx="9" data-mode="lat" autocomplete="one-time-code" placeholder="Відповідь #10...">
-    </div>
+  <form id="passForm" autocomplete="off" novalidate>
+    <div id="fields"></div>
 
     <div class="controls">
       <label class="checkbox-label"><input type="checkbox" id="toggleMask"><span>Приховати текст</span></label>
@@ -363,58 +97,56 @@
       <button type="button" class="clear-btn" id="clearAllBtn">Очистити все</button>
     </div>
 
-    <button type="submit" class="btn-primary" id="generateBtn">Згенерувати ключі ячейки</button>
+    <button type="submit" class="btn-primary" id="generateBtn">Згенерувати</button>
+    <div class="form-error" id="formError"></div>
   </form>
 
   <section class="result-box" id="resultBox">
     <div class="out-block">
-      <div class="out-label"><span>1. Email-логін ячейки Bitwarden:</span></div>
+      <div class="out-label">Код перевірки (якщо не той — десь помилка у відповідях):</div>
+      <div class="check-code" id="codeOutput"></div>
+    </div>
+    <div class="out-block">
+      <div class="out-label">1. Логін (email):</div>
       <div class="password-row">
         <div class="password-output email-color" id="emailOutput"></div>
         <button type="button" class="btn-copy" data-target="emailOutput">Копіювати</button>
       </div>
     </div>
-
     <div class="out-block">
-      <div class="out-label"><span>2. Майстер-пароль (24 символи):</span></div>
+      <div class="out-label">2. Пароль (24 символи):</div>
       <div class="password-row">
         <div class="password-output" id="passwordOutput"></div>
         <button type="button" class="btn-copy" data-target="passwordOutput">Копіювати</button>
       </div>
     </div>
-
-    <div class="out-block">
-      <div class="out-label"><span>3. TOTP-ключ для 2FA (Base32):</span></div>
-      <div class="password-row">
-        <div class="password-output totp-color" id="totpOutput"></div>
-        <button type="button" class="btn-copy" data-target="totpOutput">Копіювати</button>
-      </div>
-    </div>
-
-    <div class="clip-note" id="clipStatus">Буфер обміну очищується через 20 сек після копіювання</div>
+    <div class="clip-note" id="clipStatus">Після копіювання буфер спробую очистити через 20 сек</div>
   </section>
 </main>
 
 <div class="virtual-kbd" id="virtualKbd">
   <div class="kbd-toolbar">
     <span id="kbdActiveLabel">Поле #1</span>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn-sec" id="switchLayoutBtn">Мова: UA</button>
-      <button type="button" class="btn-sec" id="closeKbdBtn">✕</button>
-    </div>
+    <button type="button" class="btn-sec" id="closeKbdBtn">✕</button>
   </div>
   <div class="kbd-rows" id="kbdRows"></div>
 </div>
 
-<script>
+<!--
+  ЯДРО АЛГОРИТМУ v1. Не змінювати: будь-яка зміна тут = інший пароль = втрата доступу.
+  CI (.github/workflows/static.yml) не задеплоїть сторінку, якщо tests/vectors.json не збігається.
+-->
+<script id="core">
+(function (root) {
+  "use strict";
+
+  const VERSION = "v1";
   const PBKDF2_ITERATIONS = 600000;
   const PASSWORD_LENGTH = 24;
-  const EMAIL_DOMAIN = "gmail.com"; // Зміни за потреби на будь-який зручний домен
-
-  // Ізольовані солі для кожного вихідного параметра
+  const EMAIL_DOMAIN = "gmail.com";
   const SALT_EMAIL = "gh-pages-10keys-email-v1";
-  const SALT_PASS  = "gh-pages-deterministic-10keys-v1";
-  const SALT_TOTP  = "gh-pages-10keys-totp-base32-v1";
+  const SALT_PASS = "gh-pages-deterministic-10keys-v1";
+  const FIELD_SEPARATOR = "\x1f";
 
   const CHARSETS = {
     lower: "abcdefghijkmnopqrstuvwxyz",
@@ -423,86 +155,131 @@
     symbols: "!@#$%^&*_-+=?"
   };
   const ALL_CHARS = CHARSETS.lower + CHARSETS.upper + CHARSETS.digits + CHARSETS.symbols;
-  const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const LAT_TO_CYR = { a:"а", b:"в", c:"с", e:"е", h:"н", i:"і", k:"к", m:"м", o:"о", p:"р", t:"т", x:"х", y:"у" };
+  const EMAIL_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-  function normalizeByMode(raw, mode) {
-    let s = raw.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ").replace(/['’ʼ`"]/g, "");
-    if (mode === "digits") return s.replace(/[^0-9]/g, "");
-    if (mode === "cyr") {
-      s = s.replace(/[abcehikmoptyx]/g, ch => LAT_TO_CYR[ch] || ch);
-      return s.replace(/[^а-щьюяґєії0-9\- ]/g, "").replace(/\s+/g, " ").trim();
+  const DIGITS = "0123456789";
+  const CYR = "абвгдеєжзиіїйклмнопрстуфхцчшщьюя"; // ґ зводиться до г
+  const LAT = "abcdefghijklmnopqrstuvwxyz";
+
+  // Однакові на вигляд літери з чужої розкладки (після переведення в нижній регістр).
+  const LAT_TO_CYR = { a: "а", b: "в", c: "с", e: "е", h: "н", i: "і", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х", y: "у" };
+  const CYR_TO_LAT = { "а": "a", "в": "b", "с": "c", "е": "e", "н": "h", "і": "i", "к": "k", "м": "m", "о": "o", "р": "p", "т": "t", "х": "x", "у": "y" };
+  // Літери, які пишуться по-різному: зводимо до однієї форми.
+  const CYR_FOLD = { "ґ": "г", "ё": "е", "ы": "и", "э": "е", "ъ": "" };
+
+  const MONTHS = ["січень", "лютий", "березень", "квітень", "травень", "червень",
+    "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
+
+  // words: максимум слів; exactWords: рівно стільки; digits: чи дозволені цифри в кириличному полі.
+  const FIELDS = [
+    { title: "Номер першої школи", mode: "digits", maxLen: 4,
+      hint: "Тільки число, без «школа», «ліцей» чи міста." },
+    { title: "Ім’я та по батькові першої вчительки", mode: "cyr", words: 2, exactWords: true,
+      hint: "Рівно два слова українською, без прізвища." },
+    { title: "Вулиця, на якій жив у дитинстві", mode: "cyr", words: 4, digits: true,
+      hint: "Назва українською, без «вул.» і номера будинку. Цифри можна (8 березня)." },
+    { title: "Прізвище найкращого друга дитинства", mode: "cyr", words: 2,
+      hint: "Прізвище українською." },
+    { title: "Дівоче прізвище матері", mode: "cyr", words: 2,
+      hint: "Прізвище українською." },
+    { title: "Марка першого мобільного телефону", mode: "lat", words: 2,
+      hint: "Латинкою, як написано на самому телефоні." },
+    { title: "Місяць народження батька", mode: "cyr", words: 1, oneOf: MONTHS,
+      hint: "Назва місяця: січень, лютий … грудень." },
+    { title: "Місто, де народилася мама", mode: "cyr", words: 3, digits: true,
+      hint: "Назва населеного пункту українською." },
+    { title: "Професія батька", mode: "cyr", words: 2,
+      hint: "Основний фах українською в називному відмінку." },
+    { title: "Перше місце роботи або навчання", mode: "lat", words: 3,
+      hint: "Латинкою (цифри можна)." }
+  ];
+
+  const INVISIBLE = /[­͏؜᠎​-‏‪-‮⁠-⁤⁦-⁯﻿]/g;
+  const DASHES = /[‐‑‒–—―−⁃﹘﹣－_]/g;
+  const APOSTROPHES = /['’ʼ‘`´ʹʻʽ′"“”«»]/g;
+
+  // Приводить введене до єдиної форми. Повертає те, що показується в полі (що бачиш — те й рахується),
+  // і список символів, які не вдалося прийняти.
+  function sanitize(raw, f) {
+    let s = String(raw).normalize("NFC").toLowerCase();
+    s = s.replace(INVISIBLE, "").replace(DASHES, "-").replace(APOSTROPHES, "").replace(/\s/g, " ");
+    const rejected = [];
+    let out = "";
+    for (let ch of s) {
+      if (f.mode === "cyr") {
+        if (ch in CYR_FOLD) ch = CYR_FOLD[ch];
+        else if (ch in LAT_TO_CYR) ch = LAT_TO_CYR[ch];
+        if (ch === "") continue;
+        if (CYR.includes(ch) || (f.digits && DIGITS.includes(ch))) { out += ch; continue; }
+      } else if (f.mode === "lat") {
+        if (ch in CYR_TO_LAT) ch = CYR_TO_LAT[ch];
+        if (LAT.includes(ch) || DIGITS.includes(ch)) { out += ch; continue; }
+      } else if (DIGITS.includes(ch)) { out += ch; continue; }
+
+      if (ch === " " || ch === "-") {
+        if (f.mode !== "digits") out += " ";
+        continue;
+      }
+      if (!rejected.includes(ch)) rejected.push(ch);
     }
-    if (mode === "lat") return s.replace(/[^a-z0-9\- ]/g, "").replace(/\s+/g, " ").trim();
-    return s;
+    if (f.mode === "digits") {
+      out = out.replace(/^0+/, "");
+      if (f.maxLen) out = out.slice(0, f.maxLen);
+    } else {
+      out = out.replace(/ {2,}/g, " ").replace(/^ /, "").slice(0, 60);
+    }
+    return { value: out, rejected };
   }
 
-  const inputs = Array.from(document.querySelectorAll("#passForm input[data-idx]"));
-  const checksumDisplay = document.getElementById("checksumDisplay");
-  const resultBox = document.getElementById("resultBox");
-  const emailOutput = document.getElementById("emailOutput");
-  const passwordOutput = document.getElementById("passwordOutput");
-  const totpOutput = document.getElementById("totpOutput");
-  const generateBtn = document.getElementById("generateBtn");
-  const clipStatus = document.getElementById("clipStatus");
-  let activeIdx = 0;
-  let clipTimer = null;
-
-  // Присвоюємо рандомні name при кожному завантаженні, щоб браузер не матчив поля автозаповнення
-  inputs.forEach((el, idx) => {
-    el.name = "f_" + Math.random().toString(36).slice(2, 10);
-    el.spellcheck = false;
-    el.autocapitalize = "off";
-    el.autocorrect = "off";
-    el.addEventListener("input", () => {
-      const clean = normalizeByMode(el.value, el.dataset.mode);
-      document.getElementById(`prev-${idx}`).textContent = clean ? `→ "${clean}"` : "";
-      resultBox.classList.remove("visible");
-      updateChecksum();
-    });
-    el.addEventListener("focus", () => setActiveField(idx));
-  });
-
-  function getPayload() {
-    const parts = inputs.map(el => normalizeByMode(el.value, el.dataset.mode));
-    return { filled: parts.filter(Boolean).length, payload: parts.join("\x1f") };
+  function canonical(raw, f) {
+    return sanitize(raw, f).value.replace(/ $/, "");
   }
 
-  async function updateChecksum() {
-    const { filled, payload } = getPayload();
-    if (!filled) { checksumDisplay.textContent = "--"; return; }
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("checksum-v1:" + payload));
-    const b = new Uint8Array(buf);
-    checksumDisplay.textContent = String(((b[0] << 8) | b[1]) % 100).padStart(2, "0");
+  // null = ок, інакше текст помилки.
+  function validate(value, f) {
+    if (!value) return "порожньо";
+    if (f.mode === "digits") return /^[1-9][0-9]*$/.test(value) ? null : "тільки число";
+    const words = value.split(" ").length;
+    if (f.exactWords && words !== f.words) return `потрібно рівно ${f.words} слова`;
+    if (words > f.words) return `забагато слів (макс. ${f.words})`;
+    if (f.oneOf && !f.oneOf.includes(value)) return "невідома назва";
+    return null;
+  }
+
+  function payloadOf(canonicalValues) {
+    return canonicalValues.join(FIELD_SEPARATOR);
+  }
+
+  function subtle() {
+    const c = root.crypto || (typeof crypto !== "undefined" ? crypto : null);
+    if (!c || !c.subtle) throw new Error("WebCrypto недоступний (потрібен HTTPS і сучасний браузер)");
+    return c.subtle;
   }
 
   async function pbkdf2Bytes(payload, saltStr) {
     const enc = new TextEncoder();
-    const key = await crypto.subtle.importKey("raw", enc.encode(payload), { name: "PBKDF2" }, false, ["deriveBits"]);
-    const bits = await crypto.subtle.deriveBits(
-      { name: "PBKDF2", salt: enc.encode(saltStr), iterations: PBKDF2_ITERATIONS, hash: "SHA-512" },
-      key,
-      512
-    );
+    const key = await subtle().importKey("raw", enc.encode(payload), { name: "PBKDF2" }, false, ["deriveBits"]);
+    const bits = await subtle().deriveBits(
+      { name: "PBKDF2", salt: enc.encode(saltStr), iterations: PBKDF2_ITERATIONS, hash: "SHA-512" }, key, 512);
     return new Uint8Array(bits);
   }
 
+  // 12 символів, перший — завжди літера. Байти 0..11.
   function buildEmail(bytes) {
-    // Генеруємо читабельний, але унікальний 14-символьний префікс (літери + цифри)
-    const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-    let local = "bw.";
-    for (let i = 0; i < 12; i++) {
-      local += chars[bytes[i] % chars.length];
-    }
+    let local = EMAIL_CHARS[bytes[0] % 26];
+    for (let i = 1; i < 12; i++) local += EMAIL_CHARS[bytes[i] % EMAIL_CHARS.length];
     return `${local}@${EMAIL_DOMAIN}`;
+  }
+
+  // Код перевірки з тих самих повільних байтів (12..13) — не дає швидко перебирати відповіді.
+  function buildCheckCode(bytes) {
+    return String(((bytes[12] << 8) | bytes[13]) % 100).padStart(2, "0");
   }
 
   function buildPassword(bytes) {
     const req = [CHARSETS.lower, CHARSETS.upper, CHARSETS.digits, CHARSETS.symbols];
     const chars = req.map((set, i) => set[bytes[i] % set.length]);
-    for (let i = req.length; i < PASSWORD_LENGTH; i++) {
-      chars.push(ALL_CHARS[bytes[i] % ALL_CHARS.length]);
-    }
+    for (let i = req.length; i < PASSWORD_LENGTH; i++) chars.push(ALL_CHARS[bytes[i] % ALL_CHARS.length]);
     const seed = bytes.slice(PASSWORD_LENGTH);
     for (let i = chars.length - 1; i > 0; i--) {
       const j = seed[i % seed.length] % (i + 1);
@@ -511,454 +288,323 @@
     return chars.join("");
   }
 
-  function buildTotpBase32(bytes) {
-    // 32 символи Base32 = 160 біт ентропії (стандарт RFC 4648 для 2FA)
-    let secret = "";
-    for (let i = 0; i < 32; i++) {
-      secret += BASE32_ALPHABET[bytes[i] % 32];
-    }
-    return secret;
+  // Повний конвеєр: сирі відповіді → канонічні → логін / пароль / код перевірки.
+  async function deriveFromRaw(rawAnswers) {
+    const results = FIELDS.map((f, i) => sanitize(rawAnswers[i] || "", f));
+    if (results.some(r => r.rejected.length)) throw new Error("є відкинуті символи");
+    const canon = FIELDS.map((f, i) => canonical(rawAnswers[i] || "", f));
+    const errors = canon.map((v, i) => validate(v, FIELDS[i]));
+    if (errors.some(Boolean)) throw new Error("невалідні відповіді: " + JSON.stringify(errors));
+    const payload = payloadOf(canon);
+    const [emailBytes, passBytes] = await Promise.all([pbkdf2Bytes(payload, SALT_EMAIL), pbkdf2Bytes(payload, SALT_PASS)]);
+    return { canonical: canon, email: buildEmail(emailBytes), password: buildPassword(passBytes), code: buildCheckCode(emailBytes) };
   }
 
+  // Контрольний приклад: якщо браузер порахує інакше — сторінкою користуватися не можна.
+  // Той самий приклад лежить першим у tests/vectors.json.
+  const SELFTEST = {
+    raw: ["057", "Галина  ПЕТРІВНА", "8 Березня", "Петренко-Коваль", "Мар’ян", "NOKIA", "Березень",
+      "Івано–Франківськ", "Інженер", "KPI"],
+    email: "nxcpdrs7e1qa@gmail.com",
+    password: "&xHYVj%jA^Qeu@E9q-Jg$KA6",
+    code: "02"
+  };
+
+  root.KeyCore = { VERSION, FIELDS, MONTHS, sanitize, canonical, validate, payloadOf, deriveFromRaw, SELFTEST };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script id="ui">
+(function () {
+  "use strict";
+  const { FIELDS, sanitize, canonical, validate, deriveFromRaw, SELFTEST } = window.KeyCore;
+
+  const LANG = { digits: "ЧИСЛО", cyr: "UA", lat: "EN" };
+  const HIDE_AFTER_MS = 120000;
+  const fieldsBox = document.getElementById("fields");
+  const resultBox = document.getElementById("resultBox");
+  const emailOutput = document.getElementById("emailOutput");
+  const passwordOutput = document.getElementById("passwordOutput");
+  const codeOutput = document.getElementById("codeOutput");
+  const generateBtn = document.getElementById("generateBtn");
+  const formError = document.getElementById("formError");
+  const clipStatus = document.getElementById("clipStatus");
+  const selftestEl = document.getElementById("selftest");
+  const toggleMask = document.getElementById("toggleMask");
+  const inputs = [];
+  const statuses = [];
+  const rejectBoxes = [];
+  const tainted = []; // поле, де відкинули символ: лишається заблокованим, доки його не очистять
+  let activeIdx = 0;
+  let clipTimer = null;
+  let hideTimer = null;
+  let selftestPassed = false;
+  let generation = 0;
+
+  // ---------- Поля ----------
+  FIELDS.forEach((f, idx) => {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.innerHTML = `
+      <div class="field-header">
+        <div><label for="ans-${idx}"></label><span class="lang-tag">${LANG[f.mode]}</span></div>
+        <span class="status" id="st-${idx}"></span>
+      </div>
+      <div class="hint"></div>
+      <input type="text" id="ans-${idx}" placeholder="Відповідь #${idx + 1}…">
+      <div class="reject" id="rj-${idx}"></div>`;
+    wrap.querySelector("label").textContent = `${idx + 1}. ${f.title}`;
+    wrap.querySelector(".hint").textContent = f.hint;
+    fieldsBox.appendChild(wrap);
+
+    const el = wrap.querySelector("input");
+    el.name = "f_" + Math.random().toString(36).slice(2, 10);
+    el.autocomplete = "off";
+    el.spellcheck = false;
+    el.setAttribute("autocapitalize", "none");
+    el.setAttribute("autocorrect", "off");
+    el.setAttribute("data-lpignore", "true");
+    el.setAttribute("data-1p-ignore", "");
+    el.inputMode = f.mode === "digits" ? "numeric" : "text";
+    el.lang = f.mode === "cyr" ? "uk" : "en";
+
+    let composing = false;
+    el.addEventListener("compositionstart", () => { composing = true; });
+    el.addEventListener("compositionend", () => { composing = false; applyMask(idx); });
+    el.addEventListener("input", (e) => { if (!composing && !e.isComposing) applyMask(idx); });
+    el.addEventListener("focus", () => setActiveField(idx));
+    el.addEventListener("click", () => setActiveField(idx));
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); if (idx < FIELDS.length - 1) inputs[idx + 1].focus(); else generateBtn.click(); }
+    });
+
+    inputs.push(el);
+    statuses.push(wrap.querySelector(".status"));
+    rejectBoxes.push(wrap.querySelector(".reject"));
+    tainted.push(false);
+  });
+
+  // Переписує значення поля в єдину дозволену форму, зберігаючи позицію курсора.
+  function applyMask(idx) {
+    const el = inputs[idx];
+    const f = FIELDS[idx];
+    const raw = el.value;
+    const { value, rejected } = sanitize(raw, f);
+    if (value !== raw) {
+      const caret = el.selectionStart == null ? raw.length : el.selectionStart;
+      const newCaret = Math.min(sanitize(raw.slice(0, caret), f).value.length, value.length);
+      el.value = value;
+      try { el.setSelectionRange(newCaret, newCaret); } catch (_) {}
+    }
+    if (!value) tainted[idx] = false;
+    if (rejected.length) {
+      tainted[idx] = true;
+      rejectBoxes[idx].textContent = `Відкинуто ${rejected.map(c => `«${c}»`).join(" ")}. Очисти поле і введи заново.`;
+    } else if (!tainted[idx]) {
+      rejectBoxes[idx].textContent = "";
+    }
+    el.classList.toggle("has-reject", tainted[idx]);
+    refreshStatus(idx);
+    hideResults();
+  }
+
+  function refreshStatus(idx) {
+    const v = canonical(inputs[idx].value, FIELDS[idx]);
+    const err = tainted[idx] ? "символ відкинуто" : validate(v, FIELDS[idx]);
+    statuses[idx].textContent = !v && !tainted[idx] ? "" : err ? err : "✓";
+    statuses[idx].className = "status " + (!v && !tainted[idx] ? "" : err ? "bad" : "ok");
+  }
+
+  function hideResults() {
+    generation++;
+    resultBox.classList.remove("visible");
+    emailOutput.textContent = "";
+    passwordOutput.textContent = "";
+    codeOutput.textContent = "";
+  }
+
+  function clearAll() {
+    inputs.forEach((el, i) => { el.value = ""; tainted[i] = false; rejectBoxes[i].textContent = ""; el.classList.remove("has-reject"); refreshStatus(i); });
+    hideResults();
+    formError.textContent = "";
+  }
+
+  // ---------- Генерація ----------
   document.getElementById("passForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const { filled, payload } = getPayload();
-    if (filled < 10) {
-      const empty = inputs.find(el => !normalizeByMode(el.value, el.dataset.mode));
-      alert(`Заповніть усі 10 полів (зараз ${filled}/10).`);
-      if (empty) empty.focus();
+    formError.textContent = "";
+    if (!selftestPassed) {
+      formError.textContent = "Самоперевірка не пройшла. Відкрий сторінку в іншому браузері.";
       return;
     }
-
+    const problems = [];
+    inputs.forEach((el, i) => {
+      const err = tainted[i] ? "символ відкинуто" : validate(canonical(el.value, FIELDS[i]), FIELDS[i]);
+      if (err) problems.push([i, err]);
+    });
+    if (problems.length) {
+      formError.textContent = "Перевір поля: " + problems.map(([i, err]) => `#${i + 1} (${err})`).join(", ");
+      inputs[problems[0][0]].focus();
+      return;
+    }
+    const myGen = ++generation;
     generateBtn.disabled = true;
-    generateBtn.textContent = "Обчислення PBKDF2 (3 гілки)...";
-
+    generateBtn.textContent = "Обчислення PBKDF2…";
     try {
-      await new Promise(r => setTimeout(r, 20));
-      const [emailBytes, passBytes, totpBytes] = await Promise.all([
-        pbkdf2Bytes(payload, SALT_EMAIL),
-        pbkdf2Bytes(payload, SALT_PASS),
-        pbkdf2Bytes(payload, SALT_TOTP)
-      ]);
-
-      emailOutput.textContent = buildEmail(emailBytes);
-      passwordOutput.textContent = buildPassword(passBytes);
-      totpOutput.textContent = buildTotpBase32(totpBytes);
-
+      await new Promise(r => setTimeout(r, 30));
+      const res = await deriveFromRaw(inputs.map(el => el.value));
+      if (myGen !== generation) return; // поки рахувало — щось змінили
+      codeOutput.textContent = res.code;
+      emailOutput.textContent = res.email;
+      passwordOutput.textContent = res.password;
       resultBox.classList.add("visible");
-      document.querySelectorAll(".btn-copy").forEach(b => {
-        b.textContent = "Копіювати";
-        b.classList.remove("copied");
-      });
+      document.querySelectorAll(".btn-copy").forEach(b => { b.textContent = "Копіювати"; b.classList.remove("copied"); });
+    } catch (err) {
+      formError.textContent = "Помилка: " + err.message;
     } finally {
-      generateBtn.disabled = false;
-      generateBtn.textContent = "Згенерувати ключі ячейки";
+      generateBtn.disabled = !selftestPassed;
+      generateBtn.textContent = "Згенерувати";
     }
   });
 
-  // Копіювання з автоочищенням буфера через 20 секунд
+  // ---------- Копіювання ----------
+  function setClip(text, bad) { clipStatus.textContent = text; clipStatus.classList.toggle("bad", !!bad); }
+  async function writeClipboard(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
   document.querySelectorAll(".btn-copy").forEach(btn => {
     btn.addEventListener("click", async () => {
-      const targetEl = document.getElementById(btn.dataset.target);
-      const val = targetEl ? targetEl.textContent : "";
+      const val = document.getElementById(btn.dataset.target).textContent;
       if (!val) return;
-
-      await navigator.clipboard.writeText(val);
-      document.querySelectorAll(".btn-copy").forEach(b => {
-        b.textContent = "Копіювати"дження батька",
-      lang: "UA",
-      mode: "cyr",
-      hint: "Формат: одне слово кирилицею в називному відмінку."
-    },
-    {
-      title: "8. Місто, де народилася мама",
-      lang: "UA",
-      mode: "cyr",
-      hint: "Формат: одне слово кирилицею (назва населеного пункту)."
-    },
-    {
-      title: "9. Професія батька",
-      lang: "UA",
-      mode: "cyr",
-      hint: "Формат: одне слово кирилицею (основний фах у називному відмінку)."
-    },
-    {
-      title: "10. Перше місце роботи або навчання після школи",
-      lang: "EN",
-      mode: "lat",
-      hint: "Формат: одне слово латинкою (нижній регістр)."
-    }
-  ];
-
-  const PBKDF2_ITERATIONS = 600000;
-  const PASSWORD_LENGTH = 24;
-  const STATIC_SALT = "gh-pages-deterministic-10keys-v1";
-
-  const CHARSETS = {
-    lower: "abcdefghijkmnopqrstuvwxyz",
-    upper: "ABCDEFGHJKLMNPQRSTUVWXYZ",
-    digits: "23456789",
-    symbols: "!@#$%^&*_-+=?"
-  };
-  const ALL_CHARS = CHARSETS.lower + CHARSETS.upper + CHARSETS.digits + CHARSETS.symbols;
-
-  // Заміна візуально ідентичних латинських літер на кирилицю (захист від розкладки)
-  const LAT_TO_CYR = {
-    "a": "а", "b": "в", "c": "с", "e": "е", "h": "н",
-    "i": "і", "k": "к", "m": "м", "o": "о", "p": "р",
-    "t": "т", "x": "х", "y": "у"
-  };
-
-  function normalizeByMode(raw, mode) {
-    let s = raw.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ");
-    // Прибираємо будь-які апострофи, щоб не плутатися між ' та ’
-    s = s.replace(/['’ʼ`"]/g, "");
-
-    if (mode === "digits") {
-      return s.replace(/[^0-9]/g, "");
-    }
-
-    if (mode === "cyr") {
-      // Конвертуємо випадкові латинські двійники (i -> і, o -> о тощо)
-      s = s.replace(/[abcehikmoptyx]/g, ch => LAT_TO_CYR[ch] || ch);
-      // Залишаємо тільки кирилицю, цифри, дефіс і пробіл
-      return s.replace(/[^а-щьюяґєії0-9\- ]/g, "").replace(/\s+/g, " ").trim();
-    }
-
-    if (mode === "lat") {
-      // Залишаємо тільки латинку, цифри, дефіс і пробіл
-      return s.replace(/[^a-z0-9\- ]/g, "").replace(/\s+/g, " ").trim();
-    }
-
-    return s;
-  }
-
-  const inputsContainer = document.getElementById("inputsContainer");
-  const checksumDisplay = document.getElementById("checksumDisplay");
-  const passForm = document.getElementById("passForm");
-  const generateBtn = document.getElementById("generateBtn");
-  const resultBox = document.getElementById("resultBox");
-  const passwordOutput = document.getElementById("passwordOutput");
-  const copyBtn = document.getElementById("copyBtn");
-  const toggleMask = document.getElementById("toggleMask");
-  const clearAllBtn = document.getElementById("clearAllBtn");
-
-  const inputElements = [];
-  const previewElements = [];
-  let activeFieldIndex = 0;
-
-  QUESTIONS.forEach((q, idx) => {
-    const wrapper = document.createElement("div");
-    wrapper.className = "field";
-
-    const header = document.createElement("div");
-    header.className = "field-header";
-
-    const labelWrap = document.createElement("div");
-    const label = document.createElement("label");
-    label.setAttribute("for", `ans-${idx}`);
-    label.textContent = q.title;
-
-    const badge = document.createElement("span");
-    badge.className = "lang-tag";
-    badge.textContent = q.lang;
-
-    labelWrap.appendChild(label);
-    labelWrap.appendChild(badge);
-
-    const preview = document.createElement("span");
-    preview.className = "normalized-preview";
-
-    header.appendChild(labelWrap);
-    header.appendChild(preview);
-
-    const hintBox = document.createElement("div");
-    hintBox.className = "direct-hint";
-    hintBox.textContent = q.hint;
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.id = `ans-${idx}`;
-    input.placeholder = `Відповідь #${idx + 1}...`;
-    input.spellcheck = false;
-    input.autocapitalize = "off";
-    if (q.mode === "digits") input.inputMode = "numeric";
-
-    const handleInputUpdate = () => {
-      const clean = normalizeByMode(input.value, q.mode);
-      preview.textContent = clean ? `→ "${clean}"` : "";
-      resultBox.classList.remove("visible");
-      updateChecksum();
-    };
-
-    input.addEventListener("input", handleInputUpdate);
-    input.addEventListener("focus", () => {
-      setActiveField(idx);
+      const ok = await writeClipboard(val);
+      document.querySelectorAll(".btn-copy").forEach(b => { b.textContent = "Копіювати"; b.classList.remove("copied"); });
+      if (!ok) { setClip("Не вдалося скопіювати — виділи текст вручну", true); return; }
+      btn.textContent = "Скопійовано"; btn.classList.add("copied");
+      setClip("Скопійовано. Через 20 сек спробую очистити буфер");
+      clearTimeout(clipTimer);
+      clipTimer = setTimeout(async () => {
+        let cleared = false;
+        try { await navigator.clipboard.writeText(""); cleared = true; } catch (_) {}
+        if (cleared) setClip("Буфер обміну очищено (історію буфера клавіатури очисти вручну)");
+        else setClip("Браузер не дав очистити буфер — скопіюй будь-який інший текст", true);
+        document.querySelectorAll(".btn-copy").forEach(b => { b.textContent = "Копіювати"; b.classList.remove("copied"); });
+      }, 20000);
     });
-
-    wrapper.appendChild(header);
-    wrapper.appendChild(hintBox);
-    wrapper.appendChild(input);
-    inputsContainer.appendChild(wrapper);
-
-    inputElements.push(input);
-    previewElements.push(preview);
   });
 
-  function getCanonicalPayload() {
-    const parts = inputElements.map((el, idx) => normalizeByMode(el.value, QUESTIONS[idx].mode));
-    const filledCount = parts.filter(p => p.length > 0).length;
-    return {
-      filledCount,
-      payload: parts.join("\x1f")
-    };
-  }
-
-  async function updateChecksum() {
-    const { filledCount, payload } = getCanonicalPayload();
-    if (filledCount === 0) {
-      checksumDisplay.textContent = "--";
-      return;
-    }
-    const encoder = new TextEncoder();
-    const data = encoder.encode("checksum-v1:" + payload);
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-    const bytes = new Uint8Array(hashBuffer);
-    const code = ((bytes[0] << 8) | bytes[1]) % 100;
-    checksumDisplay.textContent = String(code).padStart(2, "0");
-  }
-
-  function deterministicShuffle(chars, seedBytes) {
-    const arr = [...chars];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = seedBytes[i % seedBytes.length] % (i + 1);
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr.join("");
-  }
-
-  async function derivePassword(payload) {
-    const encoder = new TextEncoder();
-    const keyMaterial = await crypto.subtle.importKey(
-      "raw",
-      encoder.encode(payload),
-      { name: "PBKDF2" },
-      false,
-      ["deriveBits"]
-    );
-
-    const derivedBits = await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        salt: encoder.encode(STATIC_SALT),
-        iterations: PBKDF2_ITERATIONS,
-        hash: "SHA-512"
-      },
-      keyMaterial,
-      512
-    );
-
-    const bytes = new Uint8Array(derivedBits);
-    const resultChars = [];
-
-    const requiredSets = [CHARSETS.lower, CHARSETS.upper, CHARSETS.digits, CHARSETS.symbols];
-    for (let i = 0; i < requiredSets.length; i++) {
-      const set = requiredSets[i];
-      resultChars.push(set[bytes[i] % set.length]);
-    }
-
-    for (let i = requiredSets.length; i < PASSWORD_LENGTH; i++) {
-      resultChars.push(ALL_CHARS[bytes[i] % ALL_CHARS.length]);
-    }
-
-    return deterministicShuffle(resultChars, bytes.slice(PASSWORD_LENGTH));
-  }
-
-  passForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const { filledCount, payload } = getCanonicalPayload();
-
-    if (filledCount < QUESTIONS.length) {
-      const firstEmpty = inputElements.findIndex((el, i) => !normalizeByMode(el.value, QUESTIONS[i].mode));
-      alert(`Заповніть усі 10 полів (зараз заповнено ${filledCount} із 10).`);
-      if (firstEmpty !== -1) inputElements[firstEmpty].focus();
-      return;
-    }
-
-    generateBtn.disabled = true;
-    generateBtn.textContent = "Обчислення PBKDF2...";
-
-    try {
-      await new Promise(r => setTimeout(r, 20));
-      const password = await derivePassword(payload);
-      passwordOutput.textContent = password;
-      resultBox.classList.add("visible");
-      copyBtn.textContent = "Копіювати";
-      copyBtn.classList.remove("copied");
-    } finally {
-      generateBtn.disabled = false;
-      generateBtn.textContent = "Згенерувати 24-значний пароль";
-    }
+  // Якщо вкладка прихована довше 2 хв — стерти все (і відповіді, і результати).
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(hideTimer);
+    if (document.hidden) hideTimer = setTimeout(clearAll, HIDE_AFTER_MS);
   });
+  window.addEventListener("pagehide", clearAll);
 
-  copyBtn.addEventListener("click", async () => {
-    const text = passwordOutput.textContent;
-    if (!text) return;
-    await navigator.clipboard.writeText(text);
-    copyBtn.textContent = "Скопійовано!";
-    copyBtn.classList.add("copied");
-    setTimeout(() => {
-      copyBtn.textContent = "Копіювати";
-      copyBtn.classList.remove("copied");
-    }, 2000);
-  });
-
+  // ---------- Приховування тексту ----------
+  // Де можна — маскуємо CSS-ом (type=password на iPhone вмикає лише латинську клавіатуру).
+  const cssMask = typeof CSS !== "undefined" && CSS.supports && (CSS.supports("-webkit-text-security", "disc") || CSS.supports("text-security", "disc"));
   toggleMask.addEventListener("change", () => {
-    const type = toggleMask.checked ? "password" : "text";
-    inputElements.forEach(el => { el.type = type; });
-    previewElements.forEach(el => {
-      el.style.visibility = toggleMask.checked ? "hidden" : "visible";
+    inputs.forEach(el => {
+      if (cssMask) el.classList.toggle("masked", toggleMask.checked);
+      else el.type = toggleMask.checked ? "password" : "text";
     });
   });
 
-  clearAllBtn.addEventListener("click", () => {
-    inputElements.forEach(el => { el.value = ""; });
-    previewElements.forEach(el => { el.textContent = ""; });
-    passwordOutput.textContent = "";
-    resultBox.classList.remove("visible");
-    checksumDisplay.textContent = "--";
-    setActiveField(0);
-    inputElements[0].focus();
-  });
+  document.getElementById("clearAllBtn").addEventListener("click", () => { clearAll(); inputs[0].focus(); });
 
-  // === ЛОГІКА ЕКРАННОЇ КЛАВІАТУРИ ===
+  // ---------- Екранна клавіатура: розкладка залежить від поля ----------
   const virtualKbd = document.getElementById("virtualKbd");
-  const toggleKbdBtn = document.getElementById("toggleKbdBtn");
-  const closeKbdBtn = document.getElementById("closeKbdBtn");
-  const switchLayoutBtn = document.getElementById("switchLayoutBtn");
   const kbdRows = document.getElementById("kbdRows");
   const kbdActiveLabel = document.getElementById("kbdActiveLabel");
-
+  const NUM_ROW = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
   const LAYOUTS = {
-    UA: [
-      ["1","2","3","4","5","6","7","8","9","0"],
-      ["й","ц","у","к","е","н","г","ш","щ","з","х","ї"],
-      ["ф","і","в","а","п","р","о","л","д","ж","є","ґ"],
-      ["я","ч","с","м","и","т","ь","б","ю","-"]
+    digits: [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["0"]],
+    cyr: [
+      ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х", "ї"],
+      ["ф", "і", "в", "а", "п", "р", "о", "л", "д", "ж", "є"],
+      ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"]
     ],
-    EN: [
-      ["1","2","3","4","5","6","7","8","9","0"],
-      ["q","w","e","r","t","y","u","i","o","p"],
-      ["a","s","d","f","g","h","j","k","l","-"],
-      ["z","x","c","v","b","n","m"]
+    lat: [
+      NUM_ROW,
+      ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+      ["z", "x", "c", "v", "b", "n", "m"]
     ]
   };
 
-  let currentLayout = "UA";
+  function key(label, cls, onPress) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "key-btn" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); onPress(); });
+    return b;
+  }
 
   function renderKeyboard() {
+    const f = FIELDS[activeIdx];
     kbdRows.innerHTML = "";
-    switchLayoutBtn.textContent = `Мова: ${currentLayout}`;
-
-    LAYOUTS[currentLayout].forEach(row => {
-      const rowDiv = document.createElement("div");
-      rowDiv.className = "kbd-row";
-      row.forEach(char => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "key-btn";
-        btn.textContent = char;
-        btn.addEventListener("mousedown", (e) => {
-          e.preventDefault(); // Не знімаємо фокус з інпуту
-          insertChar(char);
-        });
-        rowDiv.appendChild(btn);
-      });
-      kbdRows.appendChild(rowDiv);
+    const rows = f.mode === "cyr" && f.digits ? [NUM_ROW, ...LAYOUTS.cyr] : LAYOUTS[f.mode];
+    rows.forEach(row => {
+      const r = document.createElement("div");
+      r.className = "kbd-row";
+      row.forEach(ch => r.appendChild(key(ch, "", () => insertChar(ch))));
+      kbdRows.appendChild(r);
     });
-
-    // Нижній ряд керування
-    const actionRow = document.createElement("div");
-    actionRow.className = "kbd-row";
-
-    const spaceBtn = document.createElement("button");
-    spaceBtn.type = "button";
-    spaceBtn.className = "key-btn space";
-    spaceBtn.textContent = "Пробіл";
-    spaceBtn.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      insertChar(" ");
-    });
-
-    const bkspBtn = document.createElement("button");
-    bkspBtn.type = "button";
-    bkspBtn.className = "key-btn wide";
-    bkspBtn.textContent = "⌫ Стерти";
-    bkspBtn.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      backspaceChar();
-    });
-
-    const nextBtn = document.createElement("button");
-    nextBtn.type = "button";
-    nextBtn.className = "key-btn wide";
-    nextBtn.textContent = "Далі ➔";
-    nextBtn.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      const nextIdx = (activeFieldIndex + 1) % inputElements.length;
-      inputElements[nextIdx].focus();
-    });
-
-    actionRow.appendChild(spaceBtn);
-    actionRow.appendChild(bkspBtn);
-    actionRow.appendChild(nextBtn);
-    kbdRows.appendChild(actionRow);
+    const actions = document.createElement("div");
+    actions.className = "kbd-row";
+    if (f.mode !== "digits" && f.words > 1) actions.appendChild(key("Пробіл", "space", () => insertChar(" ")));
+    actions.appendChild(key("⌫", "wide", backspaceChar));
+    actions.appendChild(key("Далі ➔", "wide", () => setActiveField((activeIdx + 1) % FIELDS.length, true)));
+    kbdRows.appendChild(actions);
   }
 
-  function setActiveField(idx) {
-    activeFieldIndex = idx;
-    inputElements.forEach((el, i) => {
-      el.classList.toggle("active-field", i === idx);
-    });
-    kbdActiveLabel.textContent = `Поле #${idx + 1} (${QUESTIONS[idx].lang})`;
+  function setActiveField(idx, moveFocus) {
+    const changed = idx !== activeIdx || !kbdRows.childElementCount;
+    activeIdx = idx;
+    inputs.forEach((el, i) => el.classList.toggle("active-field", i === idx));
+    kbdActiveLabel.textContent = `Поле #${idx + 1} (${LANG[FIELDS[idx].mode]})`;
+    if (changed) renderKeyboard();
+    if (moveFocus && !virtualKbd.classList.contains("open")) inputs[idx].focus();
+  }
 
-    // Автоматично перемикаємо екранну клавіатуру під мову поля
-    const neededLayout = QUESTIONS[idx].mode === "lat" ? "EN" : "UA";
-    if (currentLayout !== neededLayout) {
-      currentLayout = neededLayout;
-      renderKeyboard();
+  function insertChar(ch) { inputs[activeIdx].value += ch; applyMask(activeIdx); }
+  function backspaceChar() { const el = inputs[activeIdx]; el.value = el.value.slice(0, -1); applyMask(activeIdx); }
+
+  function setKbd(open) {
+    virtualKbd.classList.toggle("open", open);
+    // Поки відкрита екранна клавіатура — системна не вилазить.
+    inputs.forEach(el => open ? el.setAttribute("readonly", "") : el.removeAttribute("readonly"));
+    if (open) setActiveField(activeIdx);
+  }
+  document.getElementById("toggleKbdBtn").addEventListener("click", () => setKbd(!virtualKbd.classList.contains("open")));
+  document.getElementById("closeKbdBtn").addEventListener("click", () => setKbd(false));
+
+  setActiveField(0);
+
+  // ---------- Самоперевірка алгоритму в цьому браузері ----------
+  generateBtn.disabled = true;
+  (async () => {
+    try {
+      const r = await deriveFromRaw(SELFTEST.raw);
+      if (r.email !== SELFTEST.email || r.password !== SELFTEST.password || r.code !== SELFTEST.code) {
+        throw new Error("результат не збігся з еталоном");
+      }
+      selftestPassed = true;
+      generateBtn.disabled = false;
+      selftestEl.textContent = "самоперевірка v1 ✓";
+      selftestEl.className = "selftest ok";
+    } catch (err) {
+      selftestEl.textContent = "САМОПЕРЕВІРКА ✗ — не вводь відповіді в цьому браузері (" + err.message + ")";
+      selftestEl.className = "selftest bad";
     }
-  }
-
-  function insertChar(ch) {
-    const input = inputElements[activeFieldIndex];
-    input.value += ch;
-    input.dispatchEvent(new Event("input"));
-  }
-
-  function backspaceChar() {
-    const input = inputElements[activeFieldIndex];
-    input.value = input.value.slice(0, -1);
-    input.dispatchEvent(new Event("input"));
-  }
-
-  toggleKbdBtn.addEventListener("click", () => {
-    virtualKbd.classList.toggle("open");
-    if (virtualKbd.classList.contains("open")) {
-      setActiveField(activeFieldIndex);
-    }
-  });
-
-  closeKbdBtn.addEventListener("click", () => {
-    virtualKbd.classList.remove("open");
-  });
-
-  switchLayoutBtn.addEventListener("click", () => {
-    currentLayout = currentLayout === "UA" ? "EN" : "UA";
-    renderKeyboard();
-  });
-
-  renderKeyboard();
+  })();
+})();
 </script>
 
 </body>

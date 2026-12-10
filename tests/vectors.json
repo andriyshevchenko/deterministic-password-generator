@@ -1,0 +1,75 @@
+{
+  "_comment": "Еталони алгоритму v1. Криптографічна частина порахована незалежною реалізацією (Python hashlib). НІКОЛИ не змінювати.",
+  "vectors": [
+    {
+      "raw": ["057", "Галина  ПЕТРІВНА", "8 Березня", "Петренко-Коваль", "Мар’ян", "NOKIA", "Березень", "Івано–Франківськ", "Інженер", "KPI"],
+      "canonical": ["57", "галина петрівна", "8 березня", "петренко коваль", "марян", "nokia", "березень", "івано франківськ", "інженер", "kpi"],
+      "email": "nxcpdrs7e1qa@gmail.com",
+      "password": "&xHYVj%jA^Qeu@E9q-Jg$KA6",
+      "code": "02"
+    },
+    {
+      "raw": ["5", "Ольга Іванівна", "Садова", "Петренко", "Бондар", "Samsung", "Травень", "Київ", "Водій", "KPI"],
+      "canonical": ["5", "ольга іванівна", "садова", "петренко", "бондар", "samsung", "травень", "київ", "водій", "kpi"],
+      "email": "kqm93yls808i@gmail.com",
+      "password": "2i39LfiHWy#qYm#PF5UoHwN%",
+      "code": "57"
+    },
+    {
+      "raw": ["1234", "Мар'яна Ігорівна", "Тараса Шевченка", "КОВАЛЁВ", "Гончаренко", "Sony-Ericsson", "Грудень", "Кривий Ріг", "інженер—конструктор", "Kyiv Polytechnic Institute"],
+      "canonical": ["1234", "маряна ігорівна", "тараса шевченка", "ковалев", "гончаренко", "sony ericsson", "грудень", "кривий ріг", "інженер конструктор", "kyiv polytechnic institute"],
+      "email": "wr2hxldvw64t@gmail.com",
+      "password": "L+@bcrY6eifxubrCXN%#2uwV",
+      "code": "82"
+    }
+  ],
+  "masks": [
+    { "field": 0, "raw": "0057", "value": "57" },
+    { "field": 0, "raw": "12a3", "value": "123", "rejected": ["a"] },
+    { "field": 0, "raw": "1 2-3", "value": "123" },
+    { "field": 0, "raw": "123456", "value": "1234" },
+    { "field": 1, "raw": "  ГАЛИНА   Петрівна ", "value": "галина петрівна " },
+    { "field": 1, "raw": "галина петрівна іванова", "value": "галина петрівна іванова" },
+    { "field": 1, "raw": "Galyna", "value": "ауа", "rejected": ["g", "l", "n"] },
+    { "field": 1, "raw": "Гaлина", "value": "галина" },
+    { "field": 1, "raw": "галина​петрівна", "value": "галинапетрівна" },
+    { "field": 1, "raw": "галина петрівна", "value": "галина петрівна" },
+    { "field": 2, "raw": "8 Березня", "value": "8 березня" },
+    { "field": 2, "raw": "50-річчя Жовтня", "value": "50 річчя жовтня" },
+    { "field": 3, "raw": "Петренко-Коваль", "value": "петренко коваль" },
+    { "field": 3, "raw": "Петренко Коваль", "value": "петренко коваль" },
+    { "field": 3, "raw": "Петренко — Коваль", "value": "петренко коваль" },
+    { "field": 3, "raw": "Петренко1", "value": "петренко", "rejected": ["1"] },
+    { "field": 4, "raw": "Мар'ян", "value": "марян" },
+    { "field": 4, "raw": "Марʼян", "value": "марян" },
+    { "field": 4, "raw": "Мар’ян", "value": "марян" },
+    { "field": 4, "raw": "Эдуард", "value": "едуард" },
+    { "field": 4, "raw": "Алёна", "value": "алена" },
+    { "field": 4, "raw": "Ґудзь", "value": "гудзь" },
+    { "field": 4, "raw": "кoваль", "value": "коваль" },
+    { "field": 4, "raw": "Обьём", "value": "обьем" },
+    { "field": 4, "raw": "подъезд", "value": "подезд" },
+    { "field": 5, "raw": "NOKIA", "value": "nokia" },
+    { "field": 5, "raw": "Sony-Ericsson", "value": "sony ericsson" },
+    { "field": 5, "raw": "Нокія", "value": "hoki", "rejected": ["я"] },
+    { "field": 6, "raw": "березень-", "value": "березень " },
+    { "field": 7, "raw": "Івано—Франківськ", "value": "івано франківськ" },
+    { "field": 7, "raw": "Івано - Франківськ", "value": "івано франківськ" },
+    { "field": 7, "raw": "івано--франківськ", "value": "івано франківськ" },
+    { "field": 7, "raw": "-київ", "value": "київ" },
+    { "field": 9, "raw": "KPI", "value": "kpi" },
+    { "field": 9, "raw": "КПІ", "value": "ki", "rejected": ["п"] },
+    { "field": 9, "raw": "kyiv_poly", "value": "kyiv poly" }
+  ],
+  "validation": [
+    { "field": 1, "value": "галина", "ok": false },
+    { "field": 1, "value": "галина петрівна", "ok": true },
+    { "field": 1, "value": "галина петрівна іванова", "ok": false },
+    { "field": 3, "value": "петренко коваль", "ok": true },
+    { "field": 3, "value": "а б в", "ok": false },
+    { "field": 6, "value": "березень", "ok": true },
+    { "field": 6, "value": "березня", "ok": false },
+    { "field": 0, "value": "", "ok": false },
+    { "field": 0, "value": "7", "ok": true }
+  ]
+}
