@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Детермінований генератор паролів (PBKDF2)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 500px;
+      padding: 28px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 22px;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .checksum-badge {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 10px;
+      padding: 8px 12px;
+      text-align: center;
+      min-width: 92px;
+      flex-shrink: 0;
+    }
+
+    .checksum-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      display: block;
+    }
+
+    .checksum-value {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .normalized-preview {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      max-width: 240px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 16px 0 20px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.82rem;
+      text-decoration: underline;
+    }
+
+    .clear-btn:hover { color: var(--danger); }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.95rem;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .result-box {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+
+    .result-box.visible { display: block; }
+
+    .password-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .password-output {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      letter-spacing: 0.03em;
+      color: var(--success);
+      user-select: all;
+      overflow-x: auto;
+    }
+
+    .btn-copy {
+      background: var(--border);
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 0 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-copy:hover { background: #475569; }
+    .btn-copy.copied { background: var(--success); color: #0f172a; }
+
+    .meta-info {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+
+<main class="container">
+  <header>
+    <div>
+      <h1>Генератор пароля (PBKDF2)</h1>
+      <p class="subtitle">100% локально у браузері • 24 символи</p>
+    </div>
+    <div class="checksum-badge" title="2-значний контрольний код введених відповідей">
+      <span class="checksum-label">Код вводу</span>
+      <span class="checksum-value" id="checksumDisplay">--</span>
+    </div>
+  </header>
+
+  <form id="passForm" autocomplete="off">
+    <div id="inputsContainer"></div>
+
+    <div class="controls">
+      <label class="checkbox-label">
+        <input type="checkbox" id="toggleMask">
+        <span>Приховати текст відповідей</span>
+      </label>
+      <button type="button" class="clear-btn" id="clearAllBtn">Очистити все</button>
+    </div>
+
+    <button type="submit" class="btn-primary" id="generateBtn">Згенерувати 24-значний пароль</button>
+  </form>
+
+  <section class="result-box" id="resultBox">
+    <div class="field-header">
+      <span>Згенерований пароль:</span>
+      <span id="statusText" style="color: var(--success);">Готово</span>
+    </div>
+    <div class="password-row">
+      <div class="password-output" id="passwordOutput"></div>
+      <button type="button" class="btn-copy" id="copyBtn">Копіювати</button>
+    </div>
+    <div class="meta-info">
+      <span>PBKDF2-HMAC-SHA512</span>
+      <span>600 000 ітерацій</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  const FIELD_COUNT = 5;
+  const PBKDF2_ITERATIONS = 600000;
+  const PASSWORD_LENGTH = 24;
+  // Фіксована публічна сіль для детермінованої генерації (однаковий ввід = однаковий пароль)
+  const STATIC_SALT = "gh-pages-deterministic-vault-v1";
+
+  // Набори символів без візуально схожих знаків (0/O, 1/l/I)
+  const CHARSETS = {
+    lower: "abcdefghijkmnopqrstuvwxyz",
+    upper: "ABCDEFGHJKLMNPQRSTUVWXYZ",
+    digits: "23456789",
+    symbols: "!@#$%^&*_-+=?"
+  };
+  const ALL_CHARS = CHARSETS.lower + CHARSETS.upper + CHARSETS.digits + CHARSETS.symbols;
+
+  const inputsContainer = document.getElementById("inputsContainer");
+  const checksumDisplay = document.getElementById("checksumDisplay");
+  const passForm = document.getElementById("passForm");
+  const generateBtn = document.getElementById("generateBtn");
+  const resultBox = document.getElementById("resultBox");
+  const passwordOutput = document.getElementById("passwordOutput");
+  const copyBtn = document.getElementById("copyBtn");
+  const toggleMask = document.getElementById("toggleMask");
+  const clearAllBtn = document.getElementById("clearAllBtn");
+
+  // Нормалізація: Unicode NFC, нижній регістр, обрізання країв, схлопування пробілів
+  function normalizeText(str) {
+    return str
+      .normalize("NFC")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  // Створення 5 полів вводу
+  const inputElements = [];
+  const previewElements = [];
+
+  for (let i = 1; i <= FIELD_COUNT; i++) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "field";
+
+    const header = document.createElement("div");
+    header.className = "field-header";
+
+    const label = document.createElement("label");
+    label.setAttribute("for", `ans-${i}`);
+    label.textContent = `Відповідь #${i}`;
+
+    const preview = document.createElement("span");
+    preview.className = "normalized-preview";
+    preview.title = "Нормалізоване значення";
+
+    header.appendChild(label);
+    header.appendChild(preview);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = `ans-${i}`;
+    input.placeholder = `Введіть відповідь ${i}...`;
+    input.spellcheck = false;
+    input.autocapitalize = "off";
+
+    input.addEventListener("input", () => {
+      const clean = normalizeText(input.value);
+      preview.textContent = clean ? `→ "${clean}"` : "";
+      resultBox.classList.remove("visible");
+      updateChecksum();
+    });
+
+    wrapper.appendChild(header);
+    wrapper.appendChild(input);
+    inputsContainer.appendChild(wrapper);
+
+    inputElements.push(input);
+    previewElements.push(preview);
+  }
+
+  // Отримання об'єднаного нормалізованого рядка
+  function getCanonicalPayload() {
+    const parts = inputElements.map(el => normalizeText(el.value));
+    const hasAnyInput = parts.some(p => p.length > 0);
+    // Роздільник \x1f (Unit Separator) виключає колізії між полями
+    return {
+      hasAnyInput,
+      parts,
+      payload: parts.join("\x1f")
+    };
+  }
+
+  // Обчислення 2-значного контрольного коду (00–99) через SHA-256
+  async function updateChecksum() {
+    const { hasAnyInput, payload } = getCanonicalPayload();
+    if (!hasAnyInput) {
+      checksumDisplay.textContent = "--";
+      return;
+    }
+
+    const encoder = new TextEncoder();
+    const data = encoder.encode("checksum:" + payload);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    const bytes = new Uint8Array(hashBuffer);
+    // Об'єднуємо перші 2 байти для рівномірного розподілу 00–99
+    const code = ((bytes[0] << 8) | bytes[1]) % 100;
+    checksumDisplay.textContent = String(code).padStart(2, "0");
+  }
+
+  // Детерміноване перемішування масиву символів на основі байтів ключа
+  function deterministicShuffle(chars, seedBytes) {
+    const arr = [...chars];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = seedBytes[i % seedBytes.length] % (i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr.join("");
+  }
+
+  // Генерація 24-символьного пароля через PBKDF2
+  async function derivePassword(payload) {
+    const encoder = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(payload),
+      { name: "PBKDF2" },
+      false,
+      ["deriveBits"]
+    );
+
+    // Отримуємо 64 байти (512 біт)
+    const derivedBits = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: encoder.encode(STATIC_SALT),
+        iterations: PBKDF2_ITERATIONS,
+        hash: "SHA-512"
+      },
+      keyMaterial,
+      512
+    );
+
+    const bytes = new Uint8Array(derivedBits);
+    const resultChars = [];
+
+    // Гарантуємо щонайменше 1 символ із кожного набору (перші 4 символи)
+    const requiredSets = [CHARSETS.lower, CHARSETS.upper, CHARSETS.digits, CHARSETS.symbols];
+    for (let i = 0; i < requiredSets.length; i++) {
+      const set = requiredSets[i];
+      resultChars.push(set[bytes[i] % set.length]);
+    }
+
+    // Решта 20 символів із повного алфавіту
+    for (let i = requiredSets.length; i < PASSWORD_LENGTH; i++) {
+      resultChars.push(ALL_CHARS[bytes[i] % ALL_CHARS.length]);
+    }
+
+    // Перемішуємо перші 4 обов'язкові символи по всьому паролю за допомогою решти байтів
+    return deterministicShuffle(resultChars, bytes.slice(PASSWORD_LENGTH));
+  }
+
+  // Обробка відправки форми
+  passForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { hasAnyInput, payload } = getCanonicalPayload();
+
+    if (!hasAnyInput) {
+      alert("Введіть хоча б одну відповідь перед генерацією.");
+      inputElements[0].focus();
+      return;
+    }
+
+    generateBtn.disabled = true;
+    generateBtn.textContent = "Обчислення PBKDF2...";
+
+    try {
+      // Невелика затримка для оновлення UI перед важким крипто-обчисленням
+      await new Promise(r => setTimeout(r, 20));
+      const password = await derivePassword(payload);
+      passwordOutput.textContent = password;
+      resultBox.classList.add("visible");
+      copyBtn.textContent = "Копіювати";
+      copyBtn.classList.remove("copied");
+    } finally {
+      generateBtn.disabled = false;
+      generateBtn.textContent = "Згенерувати 24-значний пароль";
+    }
+  });
+
+  // Копіювання в буфер обміну
+  copyBtn.addEventListener("click", async () => {
+    const text = passwordOutput.textContent;
+    if (!text) return;
+
+    await navigator.clipboard.writeText(text);
+    copyBtn.textContent = "Скопійовано!";
+    copyBtn.classList.add("copied");
+    setTimeout(() => {
+      copyBtn.textContent = "Копіювати";
+      copyBtn.classList.remove("copied");
+    }, 2000);
+  });
+
+  // Перемикач видимості тексту
+  toggleMask.addEventListener("change", () => {
+    const type = toggleMask.checked ? "password" : "text";
+    inputElements.forEach(el => { el.type = type; });
+    previewElements.forEach(el => {
+      el.style.visibility = toggleMask.checked ? "hidden" : "visible";
+    });
+  });
+
+  // Очищення форми
+  clearAllBtn.addEventListener("click", () => {
+    inputElements.forEach(el => { el.value = ""; });
+    previewElements.forEach(el => { el.textContent = ""; });
+    passwordOutput.textContent = "";
+    resultBox.classList.remove("visible");
+    checksumDisplay.textContent = "--";
+    inputElements[0].focus();
+  });
+</script>
+
+</body>
+</html>
