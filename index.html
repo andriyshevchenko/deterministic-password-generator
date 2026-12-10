@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Сторінка не робить жодних мережевих запитів. Хеші скриптів оновлює: node tests/run.mjs --fix-csp -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tjs6xm4qGIFGghErZR4/dMvMSUY4RWWoYKeYUJYsCcU=' 'sha256-Z6dW7SauILADJXLYKSz8H/FJf5HvLustw/GJHa+dQxI='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tjs6xm4qGIFGghErZR4/dMvMSUY4RWWoYKeYUJYsCcU=' 'sha256-ASfkUMOcxy6PSv7RaJI8SJ3jat9XEp0bEG0RdHAWG8w='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Генератор ключів v1</title>
   <style>
@@ -339,6 +339,7 @@
   const statuses = [];
   const rejectBoxes = [];
   const tainted = []; // поле, де відкинули символ: лишається заблокованим, доки його не очистять
+  const lastApplied = []; // останнє значення поля після маски
   let activeIdx = 0;
   let clipTimer = null;
   let hideTimer = null;
@@ -374,8 +375,13 @@
 
     let composing = false;
     el.addEventListener("compositionstart", () => { composing = true; });
-    el.addEventListener("compositionend", () => { composing = false; applyMask(idx); });
-    el.addEventListener("input", (e) => { if (!composing && !e.isComposing) applyMask(idx); });
+    el.addEventListener("compositionend", () => { composing = false; applyMask(idx, true); });
+    el.addEventListener("input", (e) => {
+      if (!composing && !e.isComposing) applyMask(idx, true);
+      // Під час набору словом (Gboard тощо) значення не чіпаємо, щоб не зламати клавіатуру, але статус оновлюємо.
+      else { previewStatus(idx); hideResults(); }
+    });
+    el.addEventListener("blur", () => applyMask(idx, false));
     el.addEventListener("focus", () => setActiveField(idx));
     el.addEventListener("click", () => setActiveField(idx));
     el.addEventListener("keydown", (e) => {
@@ -386,10 +392,11 @@
     statuses.push(wrap.querySelector(".status"));
     rejectBoxes.push(wrap.querySelector(".reject"));
     tainted.push(false);
+    lastApplied.push("");
   });
 
   // Переписує значення поля в єдину дозволену форму, зберігаючи позицію курсора.
-  function applyMask(idx) {
+  function applyMask(idx, userEdit) {
     const el = inputs[idx];
     const f = FIELDS[idx];
     const raw = el.value;
@@ -409,7 +416,19 @@
     }
     el.classList.toggle("has-reject", tainted[idx]);
     refreshStatus(idx);
-    hideResults();
+    // Результати ховаємо лише якщо відповідь справді змінилась (вихід з поля сам по собі їх не стирає).
+    if (userEdit || value !== lastApplied[idx]) hideResults();
+    lastApplied[idx] = value;
+  }
+
+  function previewStatus(idx) {
+    const { rejected } = sanitize(inputs[idx].value, FIELDS[idx]);
+    if (rejected.length) {
+      statuses[idx].textContent = "символ буде відкинуто";
+      statuses[idx].className = "status bad";
+    } else {
+      refreshStatus(idx);
+    }
   }
 
   function refreshStatus(idx) {
@@ -428,7 +447,7 @@
   }
 
   function clearAll() {
-    inputs.forEach((el, i) => { el.value = ""; tainted[i] = false; rejectBoxes[i].textContent = ""; el.classList.remove("has-reject"); refreshStatus(i); });
+    inputs.forEach((el, i) => { el.value = ""; lastApplied[i] = ""; tainted[i] = false; rejectBoxes[i].textContent = ""; el.classList.remove("has-reject"); refreshStatus(i); });
     hideResults();
     formError.textContent = "";
   }
@@ -577,8 +596,8 @@
     if (moveFocus && !virtualKbd.classList.contains("open")) inputs[idx].focus();
   }
 
-  function insertChar(ch) { inputs[activeIdx].value += ch; applyMask(activeIdx); }
-  function backspaceChar() { const el = inputs[activeIdx]; el.value = el.value.slice(0, -1); applyMask(activeIdx); }
+  function insertChar(ch) { inputs[activeIdx].value += ch; applyMask(activeIdx, true); }
+  function backspaceChar() { const el = inputs[activeIdx]; el.value = el.value.slice(0, -1); applyMask(activeIdx, true); }
 
   function setKbd(open) {
     virtualKbd.classList.toggle("open", open);

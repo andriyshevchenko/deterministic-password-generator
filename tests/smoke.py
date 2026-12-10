@@ -71,6 +71,24 @@ def main():
 
         page.locator("#generateBtn").click()
         expect(page.locator("#emailOutput")).to_have_text(v["email"], timeout=60000)
+        page.locator("#closeKbdBtn").click()
+
+        # Набір словом через IME (як Gboard): статус має оновлюватись ще до підтвердження слова.
+        last = len(v["raw"]) - 1
+        cdp = page.context.new_cdp_session(page)
+        page.locator(f"#ans-{last}").fill("")
+        page.locator(f"#ans-{last}").click()
+        word = v["raw"][last]
+        for i in range(1, len(word) + 1):
+            cdp.send("Input.imeSetComposition", {"text": word[:i], "selectionStart": i, "selectionEnd": i})
+        expect(page.locator(f"#st-{last}")).to_have_text("✓")
+        cdp.send("Input.insertText", {"text": word})
+
+        # Enter в останньому полі генерує; копіювання після цього не стирає результат.
+        page.locator(f"#ans-{last}").press("Enter")
+        expect(page.locator("#emailOutput")).to_have_text(v["email"], timeout=60000)
+        page.locator(".btn-copy[data-target='emailOutput']").click()
+        expect(page.locator("#emailOutput")).to_have_text(v["email"])
 
         browser.close()
     srv.shutdown()
