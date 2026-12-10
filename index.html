@@ -706,4 +706,92 @@
         });
         rowDiv.appendChild(btn);
       });
-      kbdRow
+      kbdRows.appendChild(rowDiv);
+    });
+
+    // Нижній ряд керування
+    const actionRow = document.createElement("div");
+    actionRow.className = "kbd-row";
+
+    const spaceBtn = document.createElement("button");
+    spaceBtn.type = "button";
+    spaceBtn.className = "key-btn space";
+    spaceBtn.textContent = "Пробіл";
+    spaceBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      insertChar(" ");
+    });
+
+    const bkspBtn = document.createElement("button");
+    bkspBtn.type = "button";
+    bkspBtn.className = "key-btn wide";
+    bkspBtn.textContent = "⌫ Стерти";
+    bkspBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      backspaceChar();
+    });
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "key-btn wide";
+    nextBtn.textContent = "Далі ➔";
+    nextBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const nextIdx = (activeFieldIndex + 1) % inputElements.length;
+      inputElements[nextIdx].focus();
+    });
+
+    actionRow.appendChild(spaceBtn);
+    actionRow.appendChild(bkspBtn);
+    actionRow.appendChild(nextBtn);
+    kbdRows.appendChild(actionRow);
+  }
+
+  function setActiveField(idx) {
+    activeFieldIndex = idx;
+    inputElements.forEach((el, i) => {
+      el.classList.toggle("active-field", i === idx);
+    });
+    kbdActiveLabel.textContent = `Поле #${idx + 1} (${QUESTIONS[idx].lang})`;
+
+    // Автоматично перемикаємо екранну клавіатуру під мову поля
+    const neededLayout = QUESTIONS[idx].mode === "lat" ? "EN" : "UA";
+    if (currentLayout !== neededLayout) {
+      currentLayout = neededLayout;
+      renderKeyboard();
+    }
+  }
+
+  function insertChar(ch) {
+    const input = inputElements[activeFieldIndex];
+    input.value += ch;
+    input.dispatchEvent(new Event("input"));
+  }
+
+  function backspaceChar() {
+    const input = inputElements[activeFieldIndex];
+    input.value = input.value.slice(0, -1);
+    input.dispatchEvent(new Event("input"));
+  }
+
+  toggleKbdBtn.addEventListener("click", () => {
+    virtualKbd.classList.toggle("open");
+    if (virtualKbd.classList.contains("open")) {
+      setActiveField(activeFieldIndex);
+    }
+  });
+
+  closeKbdBtn.addEventListener("click", () => {
+    virtualKbd.classList.remove("open");
+  });
+
+  switchLayoutBtn.addEventListener("click", () => {
+    currentLayout = currentLayout === "UA" ? "EN" : "UA";
+    renderKeyboard();
+  });
+
+  renderKeyboard();
+</script>
+
+</body>
+</html>
