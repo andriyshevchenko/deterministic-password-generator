@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Сторінка не робить жодних мережевих запитів. Хеші скриптів оновлює: node tests/run.mjs --fix-csp -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4rKUxrQUuLjUyTmA2FLyNgEcqeZYvptdjXGJVcpYwaY=' 'sha256-2r50dYakyMsNfQK+svuHYNnzM2zJSP3UbtBmY/8/qBI='; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Файли ↔ текст v1</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --success: #22c55e; --danger: #ef4444; --warn: #facc15;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 14px; }
+    .container { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    h1 { font-size: 1.12rem; }
+    h2 { font-size: 0.98rem; }
+    .lang-tag { font-family: var(--mono); font-size: 0.68rem; padding: 1px 5px; border-radius: 4px; background: var(--border); margin-left: 5px; }
+    p, li { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+    ol { padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+    .warn { color: var(--warn); }
+    input[type="file"] { font-size: 0.82rem; color: var(--muted); }
+    .btn { background: var(--accent); color: #0f172a; font-weight: 700; font-size: 0.9rem; border: none; border-radius: 8px; padding: 11px; cursor: pointer; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn-sec { background: var(--border); color: var(--text); border: none; border-radius: 8px; padding: 8px 12px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .out { display: flex; flex-direction: column; gap: 8px; }
+    .out:empty { display: none; }
+    .row { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .row .info { font-size: 0.8rem; overflow-wrap: anywhere; }
+    .row .info small { display: block; color: var(--muted); font-family: var(--mono); font-size: 0.72rem; margin-top: 2px; }
+    .ok { color: var(--success); }
+    .bad { color: var(--danger); }
+    .msg { font-size: 0.8rem; }
+    .msg:empty { display: none; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main class="container">
+  <section class="card">
+    <h1>Файли ↔ текст <span class="lang-tag">v1</span></h1>
+    <p>Перетворює файли на текстові нотатки для менеджера паролів і збирає їх назад. Усе відбувається тільки в цьому браузері, сторінка нічого нікуди не надсилає.</p>
+    <p><a href="./">← Генератор ключів</a></p>
+  </section>
+
+  <section class="card">
+    <h2>1. Файли → JSON для імпорту</h2>
+    <p>Кожен файл стискається, кодується в base64 і ріжеться на нотатки по 7 000 символів, плюс одна нотатка-опис з контрольною сумою SHA-256. Одна нотатка вміщує приблизно 5 КБ файлу.</p>
+    <input type="file" id="packInput" multiple>
+    <button type="button" class="btn" id="packBtn" disabled>Створити JSON</button>
+    <div class="msg" id="packMsg"></div>
+    <div class="out" id="packOut"></div>
+    <ol>
+      <li>Завантаж отриманий файл JSON.</li>
+      <li>У веб-версії менеджера паролів відкрий імпорт даних, вибери формат JSON цього ж менеджера і цей файл.</li>
+      <li class="warn">Після імпорту видали JSON з пристрою: у ньому файли без шифрування.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>2. Експорт JSON → файли</h2>
+    <p>У веб-версії менеджера паролів зроби експорт сховища у форматі <b>.json</b> (саме звичайний, без пароля) і вибери його тут. Сторінка знайде всі розрізані файли, збере їх і перевірить контрольну суму.</p>
+    <input type="file" id="unpackInput" accept=".json,application/json">
+    <button type="button" class="btn" id="unpackBtn" disabled>Зібрати файли</button>
+    <div class="msg" id="unpackMsg"></div>
+    <div class="out" id="unpackOut"></div>
+    <p class="warn">Експорт містить усі твої записи відкритим текстом. Видали його одразу після того, як забереш файли.</p>
+  </section>
+</main>
+
+<!--
+  ФОРМАТ CF1. Не змінювати: старі нотатки мають збиратися завжди.
+  Нотатка-опис:  "CF1-MANIFEST\n" + JSON {v, id, name, mime, size, sha256, gzip, chunks}
+  Нотатка-шматок: "CF1 <id> <i>/<n>\n" + base64 (i від 1)
+-->
+<script id="files-core">
+(function (root) {
+  "use strict";
+
+  const MANIFEST_TAG = "CF1-MANIFEST";
+  const CHUNK_CHARS = 7000;            // запас до ліміту 10 000 символів після шифрування
+  const FOLDER_NAME = "Файли";
+  const CHUNK_RE = /^CF1 ([0-9a-f]{8}) (\d+)\/(\d+)\r?\n([\s\S]*)$/;
+
+  function subtle() {
+    if (!root.crypto || !root.crypto.subtle) throw new Error("WebCrypto недоступний (потрібен HTTPS і сучасний браузер)");
+    return root.crypto.subtle;
+  }
+
+  async function sha256Hex(bytes) {
+    const buf = new Uint8Array(await subtle().digest("SHA-256", bytes));
+    return Array.from(buf, b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function pipe(bytes, transform) {
+    const stream = new Blob([bytes]).stream().pipeThrough(transform);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  const gzip = bytes => pipe(bytes, new CompressionStream("gzip"));
+  const gunzip = bytes => pipe(bytes, new DecompressionStream("gzip"));
+
+  function toBase64(bytes) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function fromBase64(str) {
+    const bin = atob(str.replace(/[^A-Za-z0-9+/=]/g, ""));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function randomId() {
+    const b = root.crypto.getRandomValues(new Uint8Array(4));
+    return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  }
+
+  function shortName(name) {
+    return name.length > 60 ? name.slice(0, 40) + "…" + name.slice(-15) : name;
+  }
+
+  // Один файл → нотатка-опис + нотатки-шматки.
+  async function packFile(file) {
+    const bytes = file.bytes;
+    const id = randomId();
+    const sha256 = await sha256Hex(bytes);
+    let payload = bytes;
+    let gz = false;
+    try {
+      const c = await gzip(bytes);
+      if (c.length < bytes.length) { payload = c; gz = true; }
+    } catch (_) { /* без стиснення */ }
+    const b64 = toBase64(payload);
+    const total = Math.max(1, Math.ceil(b64.length / CHUNK_CHARS));
+    const title = shortName(file.name);
+    const manifest = { v: 1, id, name: file.name, mime: file.mime || "", size: bytes.length, sha256, gzip: gz, chunks: total };
+    const notes = [{ name: `${title} · ${id} · опис`, notes: MANIFEST_TAG + "\n" + JSON.stringify(manifest) }];
+    for (let i = 0; i < total; i++) {
+      notes.push({
+        name: `${title} · ${id} · ${String(i + 1).padStart(String(total).length, "0")}/${total}`,
+        notes: `CF1 ${id} ${i + 1}/${total}\n` + b64.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS)
+      });
+    }
+    return { manifest, notes, packedBytes: payload.length };
+  }
+
+  // Кілька файлів → JSON для імпорту (формат експорту/імпорту менеджера паролів, без шифрування).
+  async function buildImport(files) {
+    const folderId = root.crypto.randomUUID();
+    const packed = [];
+    for (const f of files) packed.push(await packFile(f));
+    const items = packed.flatMap(p => p.notes).map(n => ({
+      type: 2, name: n.name, notes: n.notes, secureNote: { type: 0 },
+      folderId, favorite: false, reprompt: 0
+    }));
+    const json = JSON.stringify({ encrypted: false, folders: [{ id: folderId, name: FOLDER_NAME }], items }, null, 2);
+    return { json, packed, noteCount: items.length };
+  }
+
+  // JSON-експорт → зібрані файли з перевіркою.
+  async function unpackExport(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (_) { throw new Error("це не JSON"); }
+    if (data && data.encrypted) throw new Error("експорт зашифрований паролем — зроби експорт у звичайний .json");
+    const items = Array.isArray(data && data.items) ? data.items : [];
+    const manifests = new Map();
+    const chunks = new Map();
+    for (const it of items) {
+      const notes = typeof it.notes === "string" ? it.notes : "";
+      if (notes.startsWith(MANIFEST_TAG)) {
+        try {
+          const m = JSON.parse(notes.slice(MANIFEST_TAG.length).trim());
+          if (m && m.id) manifests.set(m.id, m);
+        } catch (_) { /* пошкоджений опис — пропускаємо */ }
+        continue;
+      }
+      const c = notes.match(CHUNK_RE);
+      if (c) {
+        const [, id, idx, total, body] = c;
+        if (!chunks.has(id)) chunks.set(id, new Map());
+        chunks.get(id).set(Number(idx), { total: Number(total), body });
+      }
+    }
+
+    const results = [];
+    for (const [id, m] of manifests) {
+      const parts = chunks.get(id) || new Map();
+      const missing = [];
+      for (let i = 1; i <= m.chunks; i++) if (!parts.has(i)) missing.push(i);
+      if (missing.length) {
+        results.push({ id, name: m.name, ok: false, error: `бракує шматків: ${missing.slice(0, 10).join(", ")}${missing.length > 10 ? "…" : ""} (з ${m.chunks})` });
+        continue;
+      }
+      try {
+        let bytes = fromBase64(Array.from({ length: m.chunks }, (_, i) => parts.get(i + 1).body).join(""));
+        if (m.gzip) bytes = await gunzip(bytes);
+        const sha = await sha256Hex(bytes);
+        if (bytes.length !== m.size || sha !== m.sha256) {
+          results.push({ id, name: m.name, ok: false, error: "контрольна сума не збігається — якийсь шматок пошкоджений" });
+          continue;
+        }
+        results.push({ id, name: m.name, mime: m.mime, size: m.size, ok: true, bytes });
+      } catch (err) {
+        results.push({ id, name: m.name, ok: false, error: "не вдалося розкодувати: " + err.message });
+      }
+    }
+    for (const id of chunks.keys()) {
+      if (!manifests.has(id)) results.push({ id, name: `(без опису) ${id}`, ok: false, error: "знайдено шматки, але немає нотатки-опису" });
+    }
+    return results;
+  }
+
+  root.FileCore = { CHUNK_CHARS, packFile, buildImport, unpackExport, sha256Hex };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script id="files-ui">
+(function () {
+  "use strict";
+  const { buildImport, unpackExport } = window.FileCore;
+  const urls = [];
+
+  const $ = id => document.getElementById(id);
+  const kb = n => n < 1024 ? `${n} Б` : n < 1048576 ? `${(n / 1024).toFixed(1)} КБ` : `${(n / 1048576).toFixed(2)} МБ`;
+
+  function downloadButton(label, blob, filename) {
+    const url = URL.createObjectURL(blob);
+    urls.push(url);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.className = "btn-sec";
+    a.textContent = label;
+    a.style.textDecoration = "none";
+    return a;
+  }
+
+  function row(title, detail, cls, action) {
+    const r = document.createElement("div");
+    r.className = "row";
+    const info = document.createElement("div");
+    info.className = "info" + (cls ? " " + cls : "");
+    info.textContent = title;
+    const small = document.createElement("small");
+    small.textContent = detail;
+    info.appendChild(small);
+    r.appendChild(info);
+    if (action) r.appendChild(action);
+    return r;
+  }
+
+  function safeName(name) {
+    return (name || "file").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "file";
+  }
+
+  // ---------- 1. Файли → JSON ----------
+  $("packInput").addEventListener("change", () => { $("packBtn").disabled = !$("packInput").files.length; });
+  $("packBtn").addEventListener("click", async () => {
+    const btn = $("packBtn");
+    $("packMsg").textContent = "";
+    $("packOut").innerHTML = "";
+    btn.disabled = true;
+    btn.textContent = "Обробка…";
+    try {
+      const files = [];
+      for (const f of $("packInput").files) files.push({ name: f.name, mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) });
+      const { json, packed, noteCount } = await buildImport(files);
+      for (const p of packed) {
+        $("packOut").appendChild(row(p.manifest.name,
+          `${kb(p.manifest.size)} → ${kb(p.packedBytes)}${p.manifest.gzip ? " (стиснено)" : ""} · ${p.manifest.chunks + 1} нотаток · sha256 ${p.manifest.sha256.slice(0, 12)}…`, "ok"));
+      }
+      $("packOut").appendChild(row(`Разом: ${noteCount} нотаток`, kb(json.length) + " JSON",
+        noteCount > 200 ? "bad" : "",
+        downloadButton("Завантажити JSON", new Blob([json], { type: "application/json" }), "import.json")));
+      if (noteCount > 200) $("packMsg").textContent = "Це дуже багато нотаток. Краще зменш файли (стисни фото, збережи сторінки в низькій якості).";
+      $("packMsg").className = "msg warn";
+    } catch (err) {
+      $("packMsg").textContent = "Помилка: " + err.message;
+      $("packMsg").className = "msg bad";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Створити JSON";
+    }
+  });
+
+  // ---------- 2. Експорт → файли ----------
+  $("unpackInput").addEventListener("change", () => { $("unpackBtn").disabled = !$("unpackInput").files.length; });
+  $("unpackBtn").addEventListener("click", async () => {
+    const btn = $("unpackBtn");
+    $("unpackMsg").textContent = "";
+    $("unpackOut").innerHTML = "";
+    btn.disabled = true;
+    btn.textContent = "Збираю…";
+    try {
+      const text = await $("unpackInput").files[0].text();
+      const results = await unpackExport(text);
+      if (!results.length) {
+        $("unpackMsg").textContent = "У цьому експорті немає розрізаних файлів.";
+        $("unpackMsg").className = "msg warn";
+      }
+      for (const r of results) {
+        if (r.ok) {
+          $("unpackOut").appendChild(row("✓ " + r.name, `${kb(r.size)} · контрольна сума збігається`, "ok",
+            downloadButton("Завантажити", new Blob([r.bytes], { type: r.mime || "application/octet-stream" }), safeName(r.name))));
+        } else {
+          $("unpackOut").appendChild(row("✗ " + r.name, r.error, "bad"));
+        }
+      }
+    } catch (err) {
+      $("unpackMsg").textContent = "Помилка: " + err.message;
+      $("unpackMsg").className = "msg bad";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Зібрати файли";
+    }
+  });
+
+  window.addEventListener("pagehide", () => urls.forEach(u => URL.revokeObjectURL(u)));
+})();
+</script>
+</body>
+</html>
