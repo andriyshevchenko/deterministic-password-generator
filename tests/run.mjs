@@ -89,7 +89,10 @@ let fn = 0;
 
 // Еталон формату: шматки рівно по 7000 символів, і жодна нотатка не перевищить ліміт 10 000 після шифрування.
 assert.equal(FC.CHUNK_CHARS, 7000);
-const encLen = s => { const n = Buffer.byteLength(s, "utf8"); return Math.ceil((Math.floor(n / 16) + 1) * 16 / 3) * 4 + 2 + 24 + 1 + 1 + 44; };
+// Довжина EncString типу 2 (AES-CBC+HMAC) + запас на тип 7 (COSE, ключі V2): виміряно офіційним
+// @bitwarden/sdk-internal, тип 7 довший на 102 символи. Сервер: [EncryptedStringLength(10000)] для Notes, 1000 для Name.
+const COSE_EXTRA = 120;
+const encLen = s => { const n = Buffer.byteLength(s, "utf8"); return Math.ceil((Math.floor(n / 16) + 1) * 16 / 3) * 4 + 2 + 24 + 1 + 1 + 44 + COSE_EXTRA; };
 
 const random = new Uint8Array(200_000); for (let i = 0; i < random.length; i += 65536) globalThis.crypto.getRandomValues(random.subarray(i, i + 65536));
 const textual = new TextEncoder().encode("Паспорт серія АА 123456, виданий… ".repeat(3000));
